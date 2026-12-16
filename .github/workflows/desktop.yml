@@ -18,7 +18,8 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-24.04, platform: linux-x64 }
-          - { os: xcode-27, platform: macos-arm64 }
+          - { os: macos-15, platform: macos-arm64 }
+          - { os: macos-26-intel, platform: macos-x64 }
           - { os: windows-2025, platform: windows-x64 }
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.platform }}
@@ -38,9 +39,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libsecret-1-dev imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1 xvfb xauth
-      - name: Build native packages
+      - name: Install the Apple Silicon Rust target on Intel
+        if: matrix.platform == 'macos-x64'
+        run: rustup target add aarch64-apple-darwin
+      - name: Build desktop packages
         shell: pwsh
-        run: ./Build.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP l4)
+        run: |
+          $intelMac = $IsMacOS -and $env:RUNNER_ARCH -eq 'X64'
+          ./Build.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP l4) -AlsoBuildMacArm64:$intelMac
       - name: Verify package checksums
         shell: pwsh
         run: |
@@ -60,11 +66,23 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           mount="$RUNNER_TEMP/volume"
-          hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*-${{ matrix.platform }}.dmg
           trap 'hdiutil detach "$mount" -force' EXIT
           app="$mount/L4 Code.app"
           codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/L4 Code" -verify_arch "$(uname -m)"
           node Smoke.mjs "$RUNNER_TEMP/l4/source" "$app/Contents/MacOS/L4 Code" "$RUNNER_TEMP/screens"
+      - name: Check the cross-built Apple Silicon package without launching it
+        if: matrix.platform == 'macos-x64'
+        run: |
+          mount="$RUNNER_TEMP/arm-volume"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*-macos-arm64.dmg
+          trap 'hdiutil detach "$mount" -force' EXIT
+          app="$mount/L4 Code.app"
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/L4 Code" -verify_arch arm64
+          lipo "$app/Contents/Resources/resource-monitor/t3-resource-monitor" -verify_arch arm64
+          test -s "$app/Contents/Resources/app.asar"
       - name: Launch AppImage and Debian payloads and restart
         if: runner.os == 'Linux'
         run: |

@@ -16,6 +16,8 @@ The [workflow](.github/workflows/desktop.yml) builds on each target OS, runs a t
 | macOS Apple Silicon | `L4-Code-0.2.0-macos-arm64.dmg` | Open the image and drag L4 Code to Applications |
 | Linux x64 | `L4-Code-0.2.0-linux-x64.AppImage` and `.deb` | Make the AppImage executable or install the DEB on Ubuntu 24.04 |
 
+Intel Macs can build a native x64 test package. Install the extra target with `rustup target add aarch64-apple-darwin` and pass `-AlsoBuildMacArm64` to also produce an Apple Silicon DMG. The Intel job checks the cross-built package's architecture and signature. A separate Apple Silicon job tests launching the app.
+
 Verify the matching `.sha256` before running. The Windows build is unsigned. The Mac build has an ad hoc signature without Developer ID or notarization. Your system may block downloaded builds.
 
 The app uses a local backend and manual updates. T3 Connect is off by default. Use your own account. Test builds keep separate account storage and leave the official app’s browser callback unchanged. Third-party sign-in flows that require that callback are unavailable. Wi-Fi controls are Windows-only. The managed WSL backend is not bundled.

@@ -2,13 +2,15 @@
 [CmdletBinding()]
 param(
     [string]$Upstream = 'https://github.com/pingdotgg/t3code.git',
-    [string]$WorkDirectory = (Join-Path $PSScriptRoot '.build')
+    [string]$WorkDirectory = (Join-Path $PSScriptRoot '.build'),
+    [switch]$AlsoBuildMacArm64
 )
 
 $ErrorActionPreference = 'Stop'
 $arch = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant()
 $platform = if ($IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { 'linux' }
-if ("$platform-$arch" -notin 'windows-x64','macos-arm64','linux-x64') { throw "Unsupported host: $platform-$arch" }
+if ("$platform-$arch" -notin 'windows-x64','macos-arm64','macos-x64','linux-x64') { throw "Unsupported host: $platform-$arch" }
+if ($AlsoBuildMacArm64 -and "$platform-$arch" -ne 'macos-x64') { throw '-AlsoBuildMacArm64 requires an Intel Mac.' }
 $tag = 'v0.1.16'
 $commit = '64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff'
 $work = [IO.Path]::GetFullPath($WorkDirectory, $PWD.Path)
@@ -90,7 +92,7 @@ try {
         Invoke-BuildStep pwsh @('-NoProfile','-File',"$PSScriptRoot/Build-TaskbarBadge.ps1",'-OutputDirectory',"$source/apps/desktop/dist-electron",'-SourceRoot',$source)
         Invoke-BuildStep node @("$PSScriptRoot/Package.mjs",$source,$artifacts)
         [IO.Compression.ZipFile]::CreateFromDirectory("$artifacts/L4 Code", "$artifacts/$stem.zip", [IO.Compression.CompressionLevel]::Optimal, $true)
-        $extensions = @('zip')
+        $packages = @("$stem.zip")
     } else {
         Copy-Item -LiteralPath "$source/apps/web/dist" -Destination "$source/apps/server/dist/client" -Recurse
         Set-Location "$source/scripts"
@@ -99,11 +101,15 @@ try {
         $env:PATH = "$source/node_modules/.bin:$originalPath"
         $target = if ($IsMacOS) { 'dmg' } else { 'AppImage' }
         $builder = if ($IsMacOS) { 'mac' } else { 'linux' }
-        Invoke-BuildStep node @('scripts/build-desktop-artifact.ts','--platform',$builder,'--arch',$arch,'--target',$target,'--skip-build','--output-dir',$artifacts)
-        $extensions = if ($IsMacOS) { 'dmg' } else { 'AppImage','deb' }
+        $architectures = if ($AlsoBuildMacArm64) { 'x64','arm64' } else { $arch }
+        $packages = @()
+        foreach ($cpu in $architectures) {
+            Invoke-BuildStep node @('scripts/build-desktop-artifact.ts','--platform',$builder,'--arch',$cpu,'--target',$target,'--skip-build','--output-dir',$artifacts)
+            $packages += "L4-Code-$version-$platform-$cpu.$target"
+            if ($IsLinux) { $packages += "$stem.deb" }
+        }
     }
-    foreach ($ext in $extensions) {
-        $name = "$stem.$ext"
+    foreach ($name in $packages) {
         $file = Join-Path $output $name
         if (Test-Path -LiteralPath $file) { throw "Output already exists: $file" }
         Copy-Item -LiteralPath (Join-Path $artifacts $name) -Destination $file

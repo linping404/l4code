@@ -2861,7 +2861,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     appId: l4 ? DIY_APP_ID : DESKTOP_APP_ID,
     productName,
     artifactName: l4
-      ? `L4-Code-${DIY_VERSION}-${platform === "mac" ? "macos-arm64" : "linux-x64"}.\${ext}`
+      ? `L4-Code-${DIY_VERSION}-${platform === "mac" ? "macos" : "linux"}-${arch}.\${ext}`
       : "T3-Code-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
     // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this

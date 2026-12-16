@@ -18,6 +18,8 @@ L4 Code 是一款适合同时处理多个项目的 AI 编程工作台。你可�
 | macOS Apple Silicon | `L4-Code-0.2.0-macos-arm64.dmg` | 打开磁盘映像，将 L4 Code 拖到「应用程序」 |
 | Linux x64 | `L4-Code-0.2.0-linux-x64.AppImage`、`.deb` | 为 AppImage 添加执行权限后运行，或在 Ubuntu 24.04 上用系统安装器安装 DEB |
 
+Intel Mac 可构建本机 x64 测试包。先用 `rustup target add aarch64-apple-darwin` 安装目标工具链，再为构建命令添加 `-AlsoBuildMacArm64` 可同时生成 Apple Silicon DMG。工作流在 Intel 上检查交叉构建包的架构与签名，Apple Silicon 启动测试单独运行。
+
 运行前请对照同目录的 `.sha256` 文件校验。Windows 测试包未签名，macOS 测试包使用临时签名，没有 Developer ID 签名或 Apple 公证。系统可能阻止来自网络的测试包运行。
 
 测试版使用本机后端和手动更新。T3 Connect 默认关闭。登录请使用自己的账号，测试包保留独立账号存储，不接管官方版的浏览器回跳协议，暂不支持依赖该回跳的第三方登录。Wi-Fi 联动仅在 Windows 上可用。托管 WSL 后端未随包提供。
