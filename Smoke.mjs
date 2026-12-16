@@ -216,7 +216,7 @@ async function checkApplication(work, env, restart) {
       step = "验证重启后的项目便签";
       assert.equal(await input.inputValue(), noteText, "重启后未读到上次保存的项目便签");
       step = "保存验收截图";
-      await page.screenshot({ path: path.join(artifacts, "desktop.png"), timeout: 10_000 });
+      await page.screenshot({ path: path.join(artifacts, "desktop.png"), animations: "disabled", timeout: 10_000 });
     } else {
       step = "编辑并保存项目便签";
       await input.fill(noteText);
