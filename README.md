@@ -2,13 +2,27 @@
 
 # L4 Code
 
-[English](README.en.md) · [下载 Windows x64 版](https://github.com/linping404/l4code/releases/latest) · [隐私说明](PRIVACY.md) · [反馈问题](https://github.com/linping404/l4code/issues)
+[English](README.en.md) · [最新正式版](https://github.com/linping404/l4code/releases/latest) · [隐私说明](PRIVACY.md) · [反馈问题](https://github.com/linping404/l4code/issues)
 
 L4 Code 是一款适合同时处理多个项目的 AI 编程工作台。你可以在侧栏查看各个会话的进展，给另一个任务快速回复，再回到手上的代码。
 
 由 [linping404](https://github.com/linping404) 维护，基于 [T3 Code v0.1.16](https://github.com/pingdotgg/t3code/tree/v0.1.16) 的非官方增强版。与 T3 Tools, Inc. 无隶属关系，未经其背书，也不由其维护。
 
-## 第一次使用
+## 0.2.0 桌面测试版
+
+本分支用于构建和验证三平台版本。[自动检查](.github/workflows/desktop.yml)会打开合成会话、运行终端命令，并在重启后检查项目便签。构建结果以对应提交的 [Actions](https://github.com/linping404/l4code/actions) 记录为准。测试分支不会发布正式安装包。
+
+| 平台 | 本机构建产物 | 打开方式 |
+| --- | --- | --- |
+| Windows x64 | `L4-Code-0.2.0-windows-x64.zip` | 完整解压后启动 `L4 Code.exe` |
+| macOS Apple Silicon | `L4-Code-0.2.0-macos-arm64.dmg` | 打开磁盘映像，将 L4 Code 拖到「应用程序」 |
+| Linux x64 | `L4-Code-0.2.0-linux-x64.AppImage`、`.deb` | 为 AppImage 添加执行权限后运行，或在 Ubuntu 24.04 上用系统安装器安装 DEB |
+
+运行前请对照同目录的 `.sha256` 文件校验。Windows 测试包未签名，macOS 测试包使用临时签名，没有 Developer ID 签名或 Apple 公证。系统可能阻止来自网络的测试包运行。
+
+测试版使用本机后端和手动更新。T3 Connect 默认关闭。登录请使用自己的账号，测试包保留独立账号存储，不接管官方版的浏览器回跳协议，暂不支持依赖该回跳的第三方登录。Wi-Fi 联动仅在 Windows 上可用。托管 WSL 后端未随包提供。
+
+## 已发布的 Windows 0.1.0
 
 1. 下载 [L4-Code-0.1.0-windows-x64.zip](https://github.com/linping404/l4code/releases/download/v0.1.0/L4-Code-0.1.0-windows-x64.zip)，将整个压缩包解压到本地文件夹。GitHub 自动生成的 Source code 是源码。
 2. 打开解压后的 **L4 Code** 文件夹，双击 **L4 Code.exe**。保留同目录的文件和子目录。使用桌面应用无需安装 Node.js 或构建工具。
@@ -35,7 +49,7 @@ Get-FileHash -Algorithm SHA256 .\L4-Code-0.1.0-windows-x64.zip
 
 ## 资料和更新
 
-会话与设置默认保存在 `%USERPROFILE%\AppData\Local\L4 Code`，与官方版分开。已安装的提供方工具可能共用各自的登录状态。提示词增强默认手动触发，AI 话题整理、自动更新标题和产品使用分析默认关闭。开启自动增强会发送尚未提交的草稿，详见[隐私说明](PRIVACY.md)。
+Windows 资料默认保存在 `%USERPROFILE%\AppData\Local\L4 Code`，macOS 使用 `~/Library/Application Support/L4 Code`，Linux 使用 `$XDG_DATA_HOME/l4code`（默认 `~/.local/share/l4code`）。0.2.0 首次配置为 Codex 和 Claude Code 分别创建独立目录。升级沿用已有设置。提示词增强默认手动触发，AI 话题整理、自动更新标题和产品使用分析默认关闭。开启自动增强会发送尚未提交的草稿，详见[隐私说明](PRIVACY.md)。
 
 升级前结束运行中的任务，完全退出程序，备份资料目录。将新版本解压到**新文件夹**，从那里启动。删除旧程序目录不会删除上述资料。在「关于」里看到的官方版更新仅供参考，L4 Code 的新版本发布在[这里](https://github.com/linping404/l4code/releases)。
 
@@ -43,12 +57,12 @@ Get-FileHash -Algorithm SHA256 .\L4-Code-0.1.0-windows-x64.zip
 
 本仓库的 [src](src/) 保存相对官方版的定制源码、测试与资源。构建脚本会取回固定的[上游提交](https://github.com/pingdotgg/t3code/commit/64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff)，核对版本后覆盖定制文件，再使用上游锁文件安装构建依赖。
 
-在 Windows x64 上准备 PowerShell 7.2+、Git、Node.js 26.14.0、pnpm 12.26.0、Rust stable（MSVC 工具链）、Visual Studio C++ Build Tools 和 Windows SDK。在仓库根目录运行以下命令。建议使用较短的空目录，每次构建使用一个新目录。
+在对应平台上准备 PowerShell 7.2+、Git、Node.js 26.14.0、pnpm 12.26.0 和 Rust stable。Windows 需要 MSVC 工具链、Visual Studio C++ Build Tools 和 Windows SDK。macOS 需要 Xcode 及命令行工具。Ubuntu 需要编译工具、libsecret 开发包、ImageMagick 和 Electron 运行库，完整列表见[工作流](.github/workflows/desktop.yml)。在仓库根目录运行以下命令，每次指定新的空目录。
 
 ```powershell
-pwsh -NoProfile -File .\Build.ps1 -WorkDirectory D:\l4-build-01
+pwsh -NoProfile -File ./Build.ps1 -WorkDirectory .build/01
 ```
 
-构建需要联网。压缩包和校验文件生成在 `out`。版本号独立于官方版，构建时间用于区分同一版本的不同构建。
+构建需要联网。macOS 和 Linux 沿用官方版打包器，暂存生产依赖时会再解析版本。安装包和校验文件生成在 `out`。重新构建同一版本前请先移走已有的同名文件。版本号独立于官方版，构建时间用于区分同一版本的不同构建。
 
 [MIT 许可](LICENSE) · [来源与第三方声明](NOTICE.md)

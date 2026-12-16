@@ -31,6 +31,30 @@ assert.match(manifest.l4CodeBaseVersion ?? "", /^\d+\.\d+\.\d+/, "安装包缺�
 const timeout = 60_000;
 const noteText = "Release smoke test";
 
+// 用安装包内的 Electron 载入原生终端，覆盖 ABI、ASAR 解包和 spawn-helper 执行权限。
+async function checkTerminal(work, env) {
+  const server = platform === "win32" ? "server.asar" : "app.asar";
+  const modulePath = path.join(resources, server, "node_modules/node-pty");
+  const probe = `
+    const windows = process.platform === "win32";
+    const command = "echo L4_TERMINAL_READY";
+    const term = require(process.argv[1]).spawn(
+      windows ? "cmd.exe" : "/bin/sh",
+      windows ? ["/d", "/c", command] : ["-c", command],
+      { cwd: process.cwd(), env: process.env, cols: 80, rows: 20 }
+    );
+    let output = "";
+    term.onData(text => { output += text; });
+    term.onExit(({ exitCode }) => {
+      process.exit(exitCode === 0 && output.includes("L4_TERMINAL_READY") ? 0 : 1);
+    });
+  `;
+  await promisify(execFile)(executable, ["--no-global-search-paths", "-e", probe, modulePath], {
+    cwd: work, env: { ...env, ELECTRON_RUN_AS_NODE: "1" }, timeout: 20_000, windowsHide: true,
+  });
+  console.log("包内终端命令执行通过。");
+}
+
 function makeEnvironment(work) {
   const env = {};
   const passthrough = platform === "win32"
@@ -226,6 +250,7 @@ fs.mkdirSync(artifacts, { recursive: true });
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "l4-desktop-smoke-"));
 try {
   const env = makeEnvironment(work);
+  await checkTerminal(work, env);
   const data = path.join(env.L4CODE_PROFILE_ROOT, "Data/userdata");
   fs.mkdirSync(data, { recursive: true });
   fs.copyFileSync(

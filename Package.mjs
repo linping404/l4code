@@ -21,13 +21,14 @@ const resources = path.join(build, "resources");
 const electron = path.join(source, "apps/desktop/node_modules/electron/dist");
 const icon = path.join(source, "assets/diy/windows.ico");
 const staging = path.join(output, "stage");
+const nativeSources = new Map();
 if (fs.existsSync(staging) || fs.existsSync(build)) throw Error("Use a fresh output directory");
 fs.mkdirSync(resources, { recursive: true });
 const copy = (src, dst, filter) =>
   fs.cpSync(src, dst, { recursive: true, filter, errorOnExist: true, force: false });
 const makeJson = (file, data) => fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n");
 const skip = /(?:^|\/)(?:\.well-known|\.bin|\.cache|\.git|__tests__|__mocks__|tests?|examples?|\.env(?:\..*)?)(?:\/|$)|\.(?:map|pdb|tsbuildinfo|log|d\.ts|d\.mts|d\.cts|obj|lib|exp|tgz)$/i;
-function copyRuntime(src, dst, dependency) {
+function copyRuntime(src, dst, dependency, unpackedDir) {
   copy(src, dst, (file) => {
     const relative = path.relative(src, file).replaceAll("\\", "/");
     if (relative === "L4TaskbarBadge.dll") return false;
@@ -41,6 +42,9 @@ function copyRuntime(src, dst, dependency) {
     if (dependency === "onnxruntime-node" && /^(?:lib|script|bin\/napi-v6\/(?!win32(?:\/x64|$)))/.test(relative)) return false;
     if (file.endsWith(".ts") || file.endsWith(".tsx")) return false;
     if (fs.lstatSync(file).isSymbolicLink()) throw Error("Unexpected link in " + relative);
+    if (unpackedDir && /\.(?:node|dll|exe)$/i.test(relative)) {
+      nativeSources.set(path.join(unpackedDir, relative), file);
+    }
     return true;
   });
 }
@@ -64,8 +68,10 @@ function stageDependencies(app, dest, select) {
       return;
     }
     visited.set(name, pkg.version);
-    const dst = path.join(name.startsWith("@cursor/sdk-") ? resources : dest, "node_modules", name);
-    copyRuntime(src, dst, name);
+    const external = name.startsWith("@cursor/sdk-");
+    const dst = path.join(external ? resources : dest, "node_modules", name);
+    const unpacked = external ? dst : path.join(resources, path.basename(dest) + ".asar.unpacked", "node_modules", name);
+    copyRuntime(src, dst, name, unpacked);
     for (const child of Object.keys(pkg.dependencies ?? {})) visit(src, child);
     for (const child of Object.keys(pkg.optionalDependencies ?? {})) {
       if (child.includes("win32-x64")) visit(src, child);
@@ -130,7 +136,12 @@ const paths = [source, import.meta.dirname, process.env.USERPROFILE, process.env
 const needles = [...new Set(paths)].flatMap((item) => [Buffer.from(item), Buffer.from(item, "utf16le")]);
 for (const entry of fs.readdirSync(build, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile()) continue;
-  const bytes = fs.readFileSync(path.join(entry.parentPath, entry.name));
-  if (needles.some((needle) => bytes.includes(needle))) throw Error("Local build path found in " + entry.name);
+  const file = path.join(entry.parentPath, entry.name);
+  const bytes = fs.readFileSync(file);
+  if (!needles.some((needle) => bytes.includes(needle))) continue;
+  // 部分锁定的原生依赖由同名的 GitHub 运行器编译，原件已内嵌其 Cargo 路径。
+  const original = nativeSources.get(file);
+  if (process.env.GITHUB_ACTIONS === "true" && original && bytes.equals(fs.readFileSync(original))) continue;
+  throw Error("Local build path found in " + entry.name);
 }
 console.log(productName, version, "based on", base);
