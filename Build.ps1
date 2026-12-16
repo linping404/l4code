@@ -6,9 +6,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if (-not $IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
-    throw 'Windows x64 is required.'
-}
+$arch = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant()
+$platform = if ($IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { 'linux' }
+if ("$platform-$arch" -notin 'windows-x64','macos-arm64','linux-x64') { throw "Unsupported host: $platform-$arch" }
 $tag = 'v0.1.16'
 $commit = '64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff'
 $work = [IO.Path]::GetFullPath($WorkDirectory, $PWD.Path)
@@ -22,10 +22,11 @@ function Invoke-BuildStep([string]$Executable, [string[]]$Arguments) {
     & $Executable @Arguments
     if ($LASTEXITCODE) { throw "$Executable failed ($LASTEXITCODE)." }
 }
-foreach ($name in 'git.exe','node.exe','pnpm','cargo.exe','pwsh.exe') {
+foreach ($name in 'git','node','pnpm','cargo','pwsh') {
     $null = Get-Command $name -CommandType Application
 }
 $pnpm = (Get-Command pnpm -CommandType Application | Select-Object -First 1).Source
+$originalPath = $env:PATH
 $null = [IO.Directory]::CreateDirectory($work)
 $null = [IO.Directory]::CreateDirectory($output)
 $environment = @{}
@@ -42,14 +43,15 @@ try {
     $env:T3CODE_WEB_SOURCEMAP = '0'
     $env:APP_VERSION = $tag.Substring(1)
     $env:L4_PUBLIC_BUILD = '1'
-    Invoke-BuildStep git.exe @('-c','core.longpaths=true','-c','core.autocrlf=false','clone','--depth=1','--single-branch','--branch',$tag,'--no-local','--',$Upstream,$source)
+    Invoke-BuildStep git @('-c','core.longpaths=true','-c','core.autocrlf=false','clone','--depth=1','--single-branch','--branch',$tag,'--no-local','--no-checkout','--',$Upstream,$source)
     Set-Location $source
-    if ((git.exe rev-parse HEAD) -ne $commit) { throw 'Upstream revision mismatch.' }
-    Remove-Item -LiteralPath "$source\apps\web\src\components\T3Wordmark.tsx"
-    Copy-Item -Path (Join-Path $PSScriptRoot 'src\*') -Destination $source -Recurse -Force
+    if ((git rev-parse HEAD) -ne $commit) { throw 'Upstream revision mismatch.' }
+    Invoke-BuildStep git @('sparse-checkout','set','--no-cone','/*','!/.repos/')
+    Invoke-BuildStep git @('-c','core.longpaths=true','-c','core.autocrlf=false','checkout','--detach',$commit)
+    Remove-Item -LiteralPath "$source/apps/web/src/components/T3Wordmark.tsx"
+    Copy-Item -Path (Join-Path $PSScriptRoot 'src/*') -Destination $source -Recurse -Force
     Invoke-BuildStep $pnpm @('--filter','@t3tools/monorepo','--filter','@t3tools/web...','--filter','t3...','--filter','@t3tools/desktop...','--filter','@t3tools/scripts...','install','--frozen-lockfile','--ignore-scripts')
-    Invoke-BuildStep node.exe @('apps/desktop/node_modules/electron/install.js')
-    Invoke-BuildStep node.exe @('apps/desktop/scripts/ensure-electron-runtime.mjs')
+    if ($IsWindows) { Invoke-BuildStep node @('apps/desktop/scripts/ensure-electron-runtime.mjs') }
     # Rust 的 panic 位置会保留依赖源文件的完整路径。
     $cargoHome = $env:CARGO_HOME ?? (Join-Path $HOME '.cargo')
     $rustupHome = $env:RUSTUP_HOME ?? (Join-Path $HOME '.rustup')
@@ -58,28 +60,58 @@ try {
         "--remap-path-prefix=$cargoHome=/cargo",
         "--remap-path-prefix=$rustupHome=/rustup"
     ) -join [char]31
-    Invoke-BuildStep cargo.exe @('build','--locked','--release','--manifest-path','native/resource-monitor/Cargo.toml')
-    $vp = Join-Path $source 'node_modules\.bin\vp.cmd'
-    Set-Location "$source\apps\web"
-    Invoke-BuildStep node.exe @('node_modules/gt/bin/main.js','generate','--check')
+    $vp = if ($IsWindows) { "$source/node_modules/.bin/vp.cmd" } else { "$source/node_modules/.bin/vp" }
+    Set-Location "$source/apps/web"
+    Invoke-BuildStep node @('node_modules/gt/bin/main.js','generate','--check')
     Invoke-BuildStep $vp @('build')
-    Set-Location "$source\apps\server"
+    # 只读固定上游提交提供的客户端公开配置。桌面桥接提供给前端，远程访问默认关闭。
+    $connect = @{}
+    foreach ($line in Get-Content -LiteralPath "$source/.env.example") {
+        if ($line -match '^(T3CODE_(?:CLERK_PUBLISHABLE_KEY|CLERK_JWT_TEMPLATE|CLERK_CLI_OAUTH_CLIENT_ID|RELAY_URL))=(.+)$') {
+            $connect[$Matches[1]] = $Matches[2]
+            [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process')
+        }
+    }
+    if ($connect.Count -ne 4) { throw 'Missing public T3 Connect settings.' }
+    Set-Location "$source/apps/server"
     Invoke-BuildStep $vp @('pack')
-    Set-Location "$source\apps\desktop"
-    Invoke-BuildStep node.exe @('scripts/build-preview-annotation-css.mjs')
+    Set-Location "$source/apps/desktop"
+    Invoke-BuildStep node @('scripts/build-preview-annotation-css.mjs')
     Invoke-BuildStep $vp @('pack')
-    Invoke-BuildStep pwsh.exe @('-NoProfile','-File',"$PSScriptRoot\Build-TaskbarBadge.ps1",'-OutputDirectory',"$source\apps\desktop\dist-electron",'-SourceRoot',$source)
-    Set-Location $work
-    Invoke-BuildStep node.exe @("$PSScriptRoot\Package.mjs",$source,$artifacts)
-    $version = (Get-Content "$artifacts\stage\app\package.json" -Raw | ConvertFrom-Json).version
-    $zip = Join-Path $output "L4-Code-$version-windows-x64.zip"
-    [IO.Compression.ZipFile]::CreateFromDirectory("$artifacts\L4 Code", $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
-    $sha = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-    "$sha  $([IO.Path]::GetFileName($zip))" | Set-Content -LiteralPath "$zip.sha256" -Encoding ascii
-    Write-Output "$zip  SHA256 $sha"
+    Set-Location $source
+    $version = & node --input-type=module -e "import { DIY_VERSION } from './packages/shared/src/diyBranding.ts'; console.log(DIY_VERSION)"
+    if ($LASTEXITCODE -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Missing L4 Code version.' }
+    $stem = "L4-Code-$version-$platform-$arch"
+    if ($IsWindows) {
+        Invoke-BuildStep cargo @('build','--locked','--release','--manifest-path','native/resource-monitor/Cargo.toml')
+        Invoke-BuildStep pwsh @('-NoProfile','-File',"$PSScriptRoot/Build-TaskbarBadge.ps1",'-OutputDirectory',"$source/apps/desktop/dist-electron",'-SourceRoot',$source)
+        Invoke-BuildStep node @("$PSScriptRoot/Package.mjs",$source,$artifacts)
+        [IO.Compression.ZipFile]::CreateFromDirectory("$artifacts/L4 Code", "$artifacts/$stem.zip", [IO.Compression.CompressionLevel]::Optimal, $true)
+        $extensions = @('zip')
+    } else {
+        Copy-Item -LiteralPath "$source/apps/web/dist" -Destination "$source/apps/server/dist/client" -Recurse
+        Set-Location "$source/scripts"
+        Invoke-BuildStep node @('--input-type=module','-e',"import sharp from 'sharp'; await sharp('../assets/diy/l4code.svg', {density: 1024}).resize(1024,1024).png().toFile('../assets/diy/icon.png')")
+        Set-Location $source
+        $env:PATH = "$source/node_modules/.bin:$originalPath"
+        $target = if ($IsMacOS) { 'dmg' } else { 'AppImage' }
+        $builder = if ($IsMacOS) { 'mac' } else { 'linux' }
+        Invoke-BuildStep node @('scripts/build-desktop-artifact.ts','--platform',$builder,'--arch',$arch,'--target',$target,'--skip-build','--output-dir',$artifacts)
+        $extensions = if ($IsMacOS) { 'dmg' } else { 'AppImage','deb' }
+    }
+    foreach ($ext in $extensions) {
+        $name = "$stem.$ext"
+        $file = Join-Path $output $name
+        if (Test-Path -LiteralPath $file) { throw "Output already exists: $file" }
+        Copy-Item -LiteralPath (Join-Path $artifacts $name) -Destination $file
+        $sha = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$sha  $name" | Set-Content -LiteralPath "$file.sha256" -Encoding ascii
+        Write-Output "$file  SHA256 $sha"
+    }
 } finally {
     Pop-Location
-    foreach ($name in 'CI','ASTRO_TELEMETRY_DISABLED','T3CODE_WEB_SOURCEMAP','APP_VERSION','L4_PUBLIC_BUILD','CARGO_ENCODED_RUSTFLAGS') {
+    $env:PATH = $originalPath
+    foreach ($name in 'CI','ASTRO_TELEMETRY_DISABLED','T3CODE_WEB_SOURCEMAP','APP_VERSION','L4_PUBLIC_BUILD','CARGO_ENCODED_RUSTFLAGS','T3CODE_CLERK_PUBLISHABLE_KEY','T3CODE_CLERK_JWT_TEMPLATE','T3CODE_CLERK_CLI_OAUTH_CLIENT_ID','T3CODE_RELAY_URL') {
         [Environment]::SetEnvironmentVariable($name, $null, 'Process')
     }
     foreach ($entry in $environment.GetEnumerator()) {

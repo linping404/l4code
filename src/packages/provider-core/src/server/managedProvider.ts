@@ -23,18 +23,16 @@ import * as Tracer from "effect/Tracer";
 import * as ProviderHost from "./ProviderHost.ts";
 import {
   applyUsageLimitsUpdate,
-  restoreCreditSamples,
-  sameCreditWindow,
-  trackCreditUsage,
-  type CreditSamples,
-  type CreditSource,
+  type CreditPeriod,
   makeUsageLimits,
   resolveUsageLimitsAfterProbe,
 } from "./usageLimits.ts";
+import { confirmedIdentity, updateCredits, type CreditState } from "./creditPeriods.ts";
 import type { ManagedServerProvider } from "./snapshot.ts";
 
 interface ProviderSnapshotState {
-  readonly creditSamples?: CreditSamples;
+  readonly credits: CreditState;
+  readonly authGeneration: number;
   readonly snapshot: ServerProvider;
   readonly enrichmentGeneration: number;
   // null preserves an explicitly cleared plan across probes and enrichment.
@@ -100,6 +98,10 @@ function unpackUsageLimitsProbe(result: UsageLimitsProbeResult) {
   return { usageLimits: result, auth: undefined };
 }
 
+type ManagedSnapshot = ManagedServerProvider & {
+  readonly suspendCreditTracking: Effect.Effect<void>;
+};
+
 export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(function* <
   Settings,
 >(input: {
@@ -108,7 +110,12 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   readonly streamSettings: Stream.Stream<Settings>;
   readonly haveSettingsChanged: (previous: Settings, next: Settings) => boolean;
   readonly initialSnapshot: (settings: Settings) => Effect.Effect<ServerProvider>;
-  readonly cachedCreditSource?: CreditSource | undefined;
+  readonly creditStore?:
+    | {
+        readonly initial: readonly CreditPeriod[];
+        readonly save: (periods: readonly CreditPeriod[]) => Effect.Effect<void>;
+      }
+    | undefined;
   readonly checkProvider: Effect.Effect<ServerProvider, ServerSettingsError>;
   readonly checkUsageLimits?: Effect.Effect<UsageLimitsProbeResult>;
   /** While usage reads probeFailed, the interval reruns only `checkUsageLimits`, not the full check. */
@@ -136,7 +143,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   /** A published check this accepts is retried after 30 seconds instead of the full interval. */
   readonly retryCheckSoon?: (snapshot: ServerProvider) => boolean;
 }): Effect.fn.Return<
-  ManagedServerProvider,
+  ManagedSnapshot,
   ServerSettingsError,
   Scope.Scope | ProviderHost.ProviderHost
 > {
@@ -152,11 +159,22 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   const initialSnapshot = yield* input.initialSnapshot(initialSettings);
   const snapshotStateRef = yield* Ref.make<ProviderSnapshotState>({
     snapshot: initialSnapshot,
+    credits: { periods: input.creditStore?.initial ?? [] },
+    authGeneration: 0,
     enrichmentGeneration: 0,
     usageAuthLabel: undefined,
     checked: false,
     published: true,
   });
+  const suspendCreditTracking = Ref.update(snapshotStateRef, (state) => ({
+    ...state,
+    credits: { periods: state.credits.periods },
+    authGeneration: state.authGeneration + 1,
+  }));
+  const store = input.creditStore;
+  const saveCredits = store
+    ? Ref.get(snapshotStateRef).pipe(Effect.flatMap((state) => store.save(state.credits.periods)))
+    : Effect.void;
   const settingsRef = yield* Ref.make(initialSettings);
   const recheckPendingRef = yield* Ref.make(false);
   const refreshIntervalChanges = yield* Queue.sliding<void>(1);
@@ -326,7 +344,10 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     }
 
     // A probe without usage must not erase a report published while its I/O was in flight.
-    const usageBeforeProbe = (yield* Ref.get(snapshotStateRef)).snapshot.usageLimits;
+    const {
+      snapshot: { usageLimits: usageBeforeProbe },
+      authGeneration,
+    } = yield* Ref.get(snapshotStateRef);
     const probedSnapshot = yield* input.checkProvider.pipe(
       Effect.provideService(DeferringFailedCheck, options?.deferFailure === true),
     );
@@ -360,15 +381,18 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
             differs(probedSnapshot.auth.email?.toLowerCase(), previous.email?.toLowerCase()) ||
             (probedSnapshot.auth.workspaceId !== undefined &&
               probedSnapshot.auth.workspaceId !== previous.workspaceId);
-          const usageLimits = switchedAccount
-            ? probedSnapshot.usageLimits
-            : probedSnapshot.usageLimits === undefined &&
-                state.snapshot.usageLimits !== usageBeforeProbe
-              ? state.snapshot.usageLimits
-              : resolveUsageLimitsAfterProbe({
-                  published: state.snapshot.usageLimits,
-                  probed: probedSnapshot.usageLimits,
-                });
+          // 身份尚未核实期间的推送即使时间更新，也不能取代带账户信息的查询。
+          const confirmed = confirmedIdentity(probedSnapshot.auth, probedSnapshot.usageLimits);
+          const usageLimits =
+            switchedAccount || (store && !state.credits.identity && confirmed)
+              ? probedSnapshot.usageLimits
+              : probedSnapshot.usageLimits === undefined &&
+                  state.snapshot.usageLimits !== usageBeforeProbe
+                ? state.snapshot.usageLimits
+                : resolveUsageLimitsAfterProbe({
+                    published: state.snapshot.usageLimits,
+                    probed: probedSnapshot.usageLimits,
+                  });
           const workspaceId =
             usageLimits === probedSnapshot.usageLimits
               ? undefined
@@ -388,12 +412,13 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
             workspaceId && !probedSnapshot.auth.workspaceId
               ? { ...labeledProbe, auth: { ...labeledProbe.auth, workspaceId } }
               : labeledProbe;
-          const samples = !state.checked
-            ? restoreCreditSamples(input.cachedCreditSource, current, usageLimits)
-            : !switchedAccount && sameCreditWindow(state.snapshot.usageLimits, usageLimits)
-              ? state.creditSamples
-              : [];
-          const tracked = trackCreditUsage(usageLimits, samples);
+          const identity =
+            current.enabled &&
+            current.auth.status === "authenticated" &&
+            authGeneration === state.authGeneration
+              ? confirmed
+              : undefined;
+          const tracked = updateCredits(state.credits, identity, usageLimits);
           const usageSnapshot = withUsageLimits(current, tracked.limits);
           const next = input.enrichSnapshot
             ? keepKnownLatestVersion(state.snapshot, usageSnapshot)
@@ -402,7 +427,8 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
             { snapshot: next, generation: nextGeneration },
             {
               snapshot: next,
-              creditSamples: tracked.samples,
+              credits: tracked.credits,
+              authGeneration: state.authGeneration,
               enrichmentGeneration: nextGeneration,
               usageAuthLabel,
               checked: true,
@@ -421,6 +447,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         if (!deferPublish) {
           yield* PubSub.publish(changesPubSub, snapshot);
         }
+        yield* saveCredits;
         yield* restore(restartSnapshotEnrichment(nextSettings, snapshot, generation)).pipe(
           Effect.onInterrupt(() => publishPendingSnapshot(generation)),
         );
@@ -456,7 +483,8 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         if (
           previous &&
           usageLimits === previous &&
-          state.creditSamples?.length &&
+          state.credits.identity &&
+          previous.creditBalance !== undefined &&
           update.creditBalance === previous.creditBalance &&
           Date.parse(update.checkedAt) - Date.parse(previous.checkedAt) >= 60_000
         ) {
@@ -464,21 +492,14 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         }
         if (usageLimits === state.snapshot.usageLimits && !relabel) {
           // 推送回到已显示的余额时，界面无需更新，但下一次上涨必须重新计时。
-          const last = state.creditSamples?.at(-1);
-          if (last?.increaseSeenAt !== undefined && update.creditBalance === last.balance) {
-            const creditSamples = [
-              ...state.creditSamples!.slice(0, -1),
-              { at: last.at, balance: last.balance },
-            ];
-            return [null, { ...state, creditSamples }] as const;
+          const last = state.credits.pending?.at(-1);
+          if (last && update.creditBalance === last.balance) {
+            const { pending: _pending, ...credits } = state.credits;
+            return [null, { ...state, credits }] as const;
           }
           return [null, state] as const;
         }
-        const tracked = trackCreditUsage(
-          usageLimits,
-          sameCreditWindow(previous, usageLimits) ? state.creditSamples : [],
-          previous,
-        );
+        const tracked = updateCredits(state.credits, state.credits.identity, usageLimits, previous);
         const snapshot = withUsageLimits(
           relabel ? { ...state.snapshot, auth: { ...auth, label } } : state.snapshot,
           tracked.limits,
@@ -488,13 +509,14 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
           {
             ...state,
             snapshot,
-            creditSamples: tracked.samples,
+            credits: tracked.credits,
             usageAuthLabel: label ?? (complete ? null : state.usageAuthLabel),
           },
         ] as const;
       });
       if (snapshotToPublish !== null) {
         yield* PubSub.publish(changesPubSub, snapshotToPublish);
+        yield* saveCredits;
       }
     },
   );
@@ -545,7 +567,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   const applyUsageLimitsProbe = Effect.fn("ManagedServerProvider.applyUsageLimitsProbe")(function* (
     checkUsageLimits: Effect.Effect<UsageLimitsProbeResult>,
   ) {
-    const { snapshot: before } = yield* Ref.get(snapshotStateRef);
+    const { snapshot: before, authGeneration } = yield* Ref.get(snapshotStateRef);
     if (!canRefreshUsage(before)) return;
     const { usageLimits: probed, auth: probedAuth } = unpackUsageLimitsProbe(
       yield* checkUsageLimits,
@@ -560,17 +582,20 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       const concurrentSwitch =
         differs(state.snapshot.auth.email?.toLowerCase(), before.auth.email?.toLowerCase()) ||
         differs(state.snapshot.auth.workspaceId, before.auth.workspaceId);
-      if (concurrentSwitch) return [null, state] as const;
+      if (concurrentSwitch || state.authGeneration !== authGeneration)
+        return [null, state] as const;
       const probedSwitched =
         probedAuth !== undefined &&
         (differs(probedAuth.email?.toLowerCase(), state.snapshot.auth.email?.toLowerCase()) ||
           differs(probedAuth.workspaceId, state.snapshot.auth.workspaceId));
-      const usageLimits = probedSwitched
-        ? probed
-        : resolveUsageLimitsAfterProbe({
-            published: state.snapshot.usageLimits,
-            probed,
-          });
+      const identity = confirmedIdentity(probedAuth, probed);
+      const usageLimits =
+        probedSwitched || (store && !state.credits.identity && identity)
+          ? probed
+          : resolveUsageLimitsAfterProbe({
+              published: state.snapshot.usageLimits,
+              probed,
+            });
       const baseAuth = state.snapshot.auth;
       let nextAuth = baseAuth;
       if (probedSwitched && probedAuth) {
@@ -598,12 +623,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
           };
         }
       }
-      const tracked = trackCreditUsage(
-        usageLimits,
-        !probedSwitched && sameCreditWindow(state.snapshot.usageLimits, usageLimits)
-          ? state.creditSamples
-          : [],
-      );
+      const tracked = updateCredits(state.credits, identity, usageLimits);
       const snapshot = withUsageLimits(
         nextAuth === baseAuth ? state.snapshot : { ...state.snapshot, auth: nextAuth },
         tracked.limits,
@@ -612,7 +632,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         ? undefined
         : (probedAuth?.label ?? state.usageAuthLabel);
       if (Equal.equals(state.snapshot, snapshot) && usageAuthLabel === state.usageAuthLabel) {
-        return [null, state] as const;
+        return [null, { ...state, credits: tracked.credits }] as const;
       }
       // Enrichment still running for the previous account must not republish its auth.
       const enrichmentGeneration = state.enrichmentGeneration + (probedSwitched ? 1 : 0);
@@ -622,7 +642,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
         {
           ...state,
           snapshot,
-          creditSamples: tracked.samples,
+          credits: tracked.credits,
           usageAuthLabel,
           enrichmentGeneration,
           published,
@@ -632,6 +652,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     if (next !== null) {
       yield* PubSub.publish(changesPubSub, next);
     }
+    yield* saveCredits;
   });
 
   const refreshUsage = Effect.fn("ManagedServerProvider.refreshUsage")(function* () {
@@ -796,6 +817,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
   );
 
   return {
+    suspendCreditTracking,
     resolveMaintenance: input.resolveMaintenance,
     getSnapshot: Ref.get(snapshotStateRef).pipe(Effect.map((state) => state.snapshot)),
     isAwaitingFirstCheck: Ref.get(snapshotStateRef).pipe(Effect.map((state) => !state.checked)),
@@ -807,5 +829,5 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
     get streamChanges() {
       return Stream.fromPubSub(changesPubSub);
     },
-  } satisfies ManagedServerProvider;
+  } satisfies ManagedSnapshot;
 });

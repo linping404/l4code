@@ -966,7 +966,7 @@ function initialDiySettings(): ServerSettings {
 }
 
 const make = Effect.gen(function* () {
-  const { settingsPath, mode } = yield* ServerConfig.ServerConfig;
+  const { settingsPath, stateDir, mode } = yield* ServerConfig.ServerConfig;
   const env = yield* HostProcess.Environment;
   const fs = yield* FileSystem.FileSystem;
   const pathService = yield* Path.Path;
@@ -993,6 +993,16 @@ const make = Effect.gen(function* () {
 
   const emitChange = (settings: ServerSettings) =>
     PubSub.publish(changesPubSub, settings).pipe(Effect.asVoid);
+
+  const prepareDirectory = (directory: string) =>
+    fs
+      .makeDirectory(directory, { recursive: true })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new ServerSettingsError({ settingsPath, operation: "prepare-directory", cause }),
+        ),
+      );
 
   const readConfigExists = fs.exists(settingsPath).pipe(
     Effect.mapError(
@@ -1106,10 +1116,11 @@ const make = Effect.gen(function* () {
     let parseFailure = Option.none<unknown>();
 
     const exists = yield* readConfigExists;
+    const localDiy = env.T3CODE_DESKTOP_APP_USER_MODEL_ID === DIY_APP_ID;
     const initializeDiy =
       !exists &&
       mode === "desktop" &&
-      env.T3CODE_DESKTOP_APP_USER_MODEL_ID === DIY_APP_ID &&
+      (localDiy || env.L4CODE_PACKAGED === "1") &&
       managedPolicy === undefined;
     if (exists) {
       const file = decodeSettingsFile(yield* readRawConfig, managed);
@@ -1127,7 +1138,16 @@ const make = Effect.gen(function* () {
         });
       }
     } else if (initializeDiy) {
-      settings = initialDiySettings();
+      // 公开包保留原有模型默认值。首次探测 CLI 前准备好目录，此后沿用提供方设置。
+      if (localDiy) settings = initialDiySettings();
+      const providerInstances = { ...settings.providerInstances };
+      for (const name of ["codex", "claudeAgent"]) {
+        const driver = ProviderDriverKind.make(name);
+        const homePath = pathService.join(stateDir, "providers", driver, "home");
+        yield* prepareDirectory(homePath);
+        providerInstances[defaultInstanceIdForDriver(driver)] = { driver, config: { homePath } };
+      }
+      settings = { ...settings, providerInstances };
     }
     // Settings saved by a server that kept the mode in `compactIdleThreads` move
     // it to `idleCompaction`, so that switch goes to clients as a boolean. The
@@ -1687,16 +1707,7 @@ const make = Effect.gen(function* () {
   const startWatcher = Effect.gen(function* () {
     const settingsDir = pathService.dirname(settingsPath);
 
-    yield* fs.makeDirectory(settingsDir, { recursive: true }).pipe(
-      Effect.mapError(
-        (cause) =>
-          new ServerSettingsError({
-            settingsPath,
-            operation: "prepare-directory",
-            cause,
-          }),
-      ),
-    );
+    yield* prepareDirectory(settingsDir);
 
     const revalidateAndEmitSafely = revalidateAndEmit.pipe(Effect.ignoreCause({ log: true }));
 

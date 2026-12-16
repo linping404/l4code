@@ -1,0 +1,86 @@
+name: L4 Code desktop
+on:
+  push:
+    branches: ["test/desktop-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: l4-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, platform: linux-x64 }
+          - { os: macos-15, platform: macos-arm64 }
+          - { os: windows-2025, platform: windows-x64 }
+    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.platform }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26.14.0
+          package-manager-cache: false
+      - name: Install pnpm
+        run: npm install --global pnpm@12.26.0
+      - name: Linux build and display libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libsecret-1-dev imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1 xvfb xauth
+      - name: Build native packages
+        shell: pwsh
+        run: ./Build.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP l4)
+      - name: Verify package checksums
+        shell: pwsh
+        run: |
+          foreach ($sum in Get-ChildItem out/*.sha256) {
+            $file = Get-Item (Join-Path $sum.DirectoryName $sum.BaseName)
+            $sha = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ((Get-Content $sum.FullName -Raw).Trim() -cne "$sha  $($file.Name)") { throw $file.Name }
+          }
+      - name: Launch Windows ZIP and restart
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP unpacked
+          [IO.Compression.ZipFile]::ExtractToDirectory((Get-Item out/*.zip).FullName, $app)
+          node Smoke.mjs "$env:RUNNER_TEMP/l4/source" "$app/L4 Code/L4 Code.exe" "$env:RUNNER_TEMP/screens"
+      - name: Mount macOS DMG, launch and restart
+        if: runner.os == 'macOS'
+        run: |
+          mount="$RUNNER_TEMP/volume"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*.dmg
+          trap 'hdiutil detach "$mount" -force' EXIT
+          app="$mount/L4 Code.app"
+          codesign --verify --deep --strict "$app"
+          node Smoke.mjs "$RUNNER_TEMP/l4/source" "$app/Contents/MacOS/L4 Code" "$RUNNER_TEMP/screens"
+      - name: Launch AppImage and Debian payloads and restart
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x out/*.AppImage
+          out/*.AppImage --appimage-extract > /dev/null
+          xvfb-run -a node Smoke.mjs "$RUNNER_TEMP/l4/source" "$PWD/squashfs-root/l4code" "$RUNNER_TEMP/screens/appimage"
+          test "$(dpkg-deb -f out/*.deb Package)" = l4code
+          dpkg-deb -x out/*.deb "$RUNNER_TEMP/deb"
+          xvfb-run -a node Smoke.mjs "$RUNNER_TEMP/l4/source" "$RUNNER_TEMP/deb/opt/L4 Code/l4code" "$RUNNER_TEMP/screens/deb"
+      - name: Save synthetic screenshots and checksums
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checks-${{ matrix.platform }}
+          path: |
+            ${{ runner.temp }}/screens/**/*.png
+            out/*.sha256
+          retention-days: 1
+          if-no-files-found: ignore

@@ -463,8 +463,12 @@ it("keeps model changes in the draft, lets clarification be undone and sends onl
   await expect.element(editor).toHaveTextContent(rewrite);
   await expect.element(editor).toHaveFocus();
   expect(dispatches()).toHaveLength(0);
-  await page.getByRole("button", { name: "Restore original" }).click();
+  const restore = page.getByRole("button", { name: "Restore original" });
+  await expect.element(restore).toHaveAttribute("aria-keyshortcuts", "Escape");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(restore).not.toBeInTheDocument();
   await expect.element(editor).toHaveTextContent(original);
+  await expect.element(editor).toHaveFocus();
   await editor.click();
   await userEvent.keyboard("{End}{Shift>}{ArrowLeft}{ArrowLeft}{/Shift}");
   expect(window.getSelection()?.toString()).toBe("一下");

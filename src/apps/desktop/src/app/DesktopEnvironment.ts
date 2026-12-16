@@ -14,7 +14,7 @@ import * as Path from "effect/Path";
 
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopConfig from "./DesktopConfig.ts";
-import { resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
+import { resolveL4LinuxRoot, resolveLinuxDesktopEntryName } from "./DesktopEarlyElectronStartup.ts";
 import { resolveDesktopBaseDir, resolveDesktopStateDir } from "./DesktopStatePaths.ts";
 import { isNightlyDesktopVersion } from "../updates/updateChannels.ts";
 import type { OtlpProtocol } from "@t3tools/shared/observability";
@@ -153,14 +153,25 @@ const make = Effect.fn("desktop.environment.make")(function* (
   const path = yield* Path.Path;
   const config = yield* DesktopConfig.DesktopConfig;
   const homeDirectory = input.homeDirectory;
-  const l4CodeBaseVersion =
-    input.platform === "win32" && input.isPackaged ? input.l4CodeBaseVersion : undefined;
+  const l4CodeBaseVersion = input.isPackaged ? input.l4CodeBaseVersion : undefined;
   const l4CodeProfileRoot =
     l4CodeBaseVersion === undefined
       ? undefined
       : config.l4CodeProfileRoot.pipe(
           Option.filter(path.isAbsolute),
-          Option.getOrElse(() => path.join(homeDirectory, "AppData", "Local", DIY_APP_NAME)),
+          Option.getOrElse(() => {
+            if (input.platform === "darwin") {
+              return path.join(homeDirectory, "Library", "Application Support", DIY_APP_NAME);
+            }
+            if (input.platform === "linux") {
+              return resolveL4LinuxRoot(
+                homeDirectory,
+                Option.getOrUndefined(config.xdgDataHome),
+                path.join,
+              );
+            }
+            return path.join(homeDirectory, "AppData", "Local", DIY_APP_NAME);
+          }),
         );
   const appVersion = l4CodeBaseVersion ?? input.appVersion;
   const devServerUrl = l4CodeProfileRoot === undefined ? config.devServerUrl : Option.none<URL>();
@@ -259,7 +270,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
     branding,
     displayName,
     appUserModelId,
-    linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment),
+    linuxDesktopEntryName: resolveLinuxDesktopEntryName(isDevelopment, appUserModelId),
     linuxApplicationsDir,
     desktopLauncherPath: config.desktopLauncherPath,
     appImagePath: config.appImagePath,

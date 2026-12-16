@@ -78,6 +78,13 @@ describe("applyUsageLimitsUpdate", () => {
     expect(
       trackCreditUsage({ ...current.limits!, windows: [weekly] }, current.samples).samples,
     ).toEqual([]);
+    let week = sample(0, 10000);
+    for (let hour = 1; hour <= 169; hour++) {
+      week = sample(hour * 60, 10000 - hour, week);
+    }
+    expect(week.samples[0]?.balance).toBe(9999);
+    expect(week.limits?.creditRate?.observedMs).toBe(24 * 3_600_000);
+    expect(week.limits?.creditRate?.perHour).toBe(1);
     const dayStart = sample(0, 6000);
     const morning = sample(60, 5400, dayStart);
     const evening = sample(480, 3600, morning);

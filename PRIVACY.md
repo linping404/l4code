@@ -1,8 +1,10 @@
 # L4 Code 隐私说明
 
-适用于 Windows x64 公开版 v0.1.0。下方附英文说明。
+适用于 Windows x64、macOS Apple Silicon 和 Linux x64 的 v0.2.0 测试版。下方附英文说明。
 
-**本机资料**　应用默认把会话、设置、日志和浏览器资料保存在 `%USERPROFILE%\AppData\Local\L4 Code`。项目便签保存在本机。会话图片可能保留本地快照，默认保留 30 天，删除会话时提前清理。移除程序文件夹会保留这些资料。清除资料前请退出应用并确认已备份所需内容。各智能体工具可能另行保存登录信息、历史和缓存。
+**本机资料**　会话、设置、日志和浏览器资料保存在独立目录。Windows 默认使用 `%USERPROFILE%\AppData\Local\L4 Code`，macOS 使用 `~/Library/Application Support/L4 Code`，Linux 使用 `$XDG_DATA_HOME/l4code`（默认 `~/.local/share/l4code`）。项目便签保存在本机。会话图片可能保留本地快照，默认保留 30 天，删除会话时提前清理。移除程序文件夹会保留这些资料。清除资料前请退出应用并确认已备份所需内容。首次配置时 Codex 和 Claude Code 使用独立目录，已有配置沿用原设置。各智能体工具可能另行保存登录信息、历史和缓存。
+
+**远程访问**　测试版保留 T3 Connect 客户端，托管远程访问默认关闭。登录和连接使用 T3 Tools 提供的服务，受其服务条款和隐私政策约束。请使用自己的账号。启用后，获授权的设备可远程访问已连接的环境。测试包不接管官方版的浏览器回跳协议。
 
 **智能体与模型**　使用智能体时，所选服务商会处理请求。根据你的操作与授权，请求可能包含提示词、附件、历史消息、代码、文件路径和工具输出。初次引导中选择扫描已有会话，会读取所选来源的本地历史。请只打开可信项目，在批准文件或命令访问前检查权限。服务商的数据保留和计费规则由其自行制定。
 
@@ -17,9 +19,11 @@
 
 ## Privacy notice in English
 
-This notice covers L4 Code v0.1.0 for Windows x64.
+This notice covers the L4 Code v0.2.0 test build for Windows x64, macOS Apple Silicon and Linux x64.
 
-The default data directory is `%USERPROFILE%\AppData\Local\L4 Code`. It holds conversations, settings, logs and browser data. Project notes stay local. Local image snapshots may be retained for 30 days and removed earlier when you delete the thread. Removing the program folder leaves this data in place. Quit the app and back up anything you need before deleting data. Agent tools may store separate credentials, history and caches.
+The default data directory is `%USERPROFILE%\AppData\Local\L4 Code` on Windows, `~/Library/Application Support/L4 Code` on macOS and `$XDG_DATA_HOME/l4code` (default `~/.local/share/l4code`) on Linux. It holds conversations, settings, logs and browser data. Project notes stay local. Local image snapshots may be retained for 30 days and removed earlier when you delete the thread. Removing the program folder leaves this data in place. Quit the app and back up anything you need before deleting data. Fresh configurations use separate Codex and Claude Code homes. Existing configurations retain their settings. Agent tools may store separate credentials, history and caches.
+
+Hosted remote access through T3 Connect is off by default. Sign-in and remote connections use services provided by T3 Tools under its terms and privacy policy. Use your own account. Once enabled, authorized devices can access your connected environment. The test build leaves the official app’s browser callback protocol unchanged.
 
 Your chosen provider processes agent requests. Depending on your actions and permissions, these may include prompts, attachments, history, source code, paths and tool results. Opting into history discovery reads the selected tools’ local history. Review project access and command permissions carefully. Each provider sets its own retention and billing policies.
 

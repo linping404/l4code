@@ -188,12 +188,14 @@ export type CreditSource = Pick<
 const CREDIT_RESET_TOLERANCE_MS = 5_000;
 
 export function sameCreditWindow(
-  prior: ServerProviderUsageLimits | undefined,
+  prior: Pick<ServerProviderUsageLimits, "windows"> | undefined,
   limits: ServerProviderUsageLimits | undefined,
 ) {
   return prior?.windows.some(
     (window) =>
       window.usedPercent >= 100 &&
+      (!window.resetsAt ||
+        (limits && Date.parse(window.resetsAt) > Date.parse(limits.checkedAt))) &&
       limits?.windows.some(
         (next) =>
           next.id === window.id &&
@@ -207,36 +209,39 @@ export function sameCreditWindow(
   );
 }
 
-export function restoreCreditSamples(
+export const CREDIT_HISTORY_MS = 7 * CREDIT_RATE_MAX_AGE_MS;
+
+export interface CreditIdentity {
+  readonly email: string;
+  readonly workspaceId?: string | undefined;
+}
+
+export interface CreditPeriod extends CreditIdentity {
+  readonly windows: ServerProviderUsageLimits["windows"];
+  readonly samples: CreditSamples;
+  readonly closed?: boolean | undefined;
+}
+
+export function legacyCreditPeriods(
   previous: CreditSource | undefined,
-  current: ServerProvider,
-  limits: ServerProviderUsageLimits | undefined,
-): CreditSamples {
+  current: Pick<ServerProvider, "instanceId" | "driver">,
+): readonly CreditPeriod[] {
   const prior = previous?.usageLimits;
-  if (!previous || !prior || !limits) return [];
-  const at = Date.parse(limits.checkedAt);
+  if (!previous || !prior) return [];
   const checked = Date.parse(prior.checkedAt);
+  const email = previous.auth.email?.trim().toLowerCase();
   if (
     previous.instanceId !== current.instanceId ||
     previous.driver !== current.driver ||
-    !current.enabled ||
-    current.auth.status !== "authenticated" ||
     previous.auth.status !== "authenticated" ||
-    !current.auth.email ||
-    current.auth.email.toLowerCase() !== previous.auth.email?.toLowerCase() ||
-    current.auth.workspaceId !== previous.auth.workspaceId ||
+    !email ||
     typeof prior.creditBalance !== "number" ||
-    typeof limits.creditBalance !== "number" ||
-    limits.creditBalance > prior.creditBalance ||
-    at < checked ||
-    at - checked > CREDIT_RATE_MAX_AGE_MS ||
-    !usingPlanCredits(prior, at) ||
-    !sameCreditWindow(prior, limits)
+    !usingPlanCredits(prior, checked)
   )
     return [];
   const samples = previous.creditSamples;
   const last = samples?.at(-1);
-  if (
+  const valid =
     samples &&
     last?.at === checked &&
     last.balance === prior.creditBalance &&
@@ -246,11 +251,15 @@ export function restoreCreditSamples(
         sample.at >= checked - CREDIT_RATE_MAX_AGE_MS &&
         (!before || (sample.at >= before.at && sample.balance <= before.balance))
       );
-    })
-  )
-    return samples;
-  // 旧版缓存只有末次余额，不能把旧的一小时速率当成全天速率。
-  return [{ at: checked, balance: prior.creditBalance }];
+    });
+  return [
+    {
+      email,
+      workspaceId: previous.auth.workspaceId,
+      windows: prior.windows,
+      samples: valid ? samples : [{ at: checked, balance: prior.creditBalance }],
+    },
+  ];
 }
 
 export function trackCreditUsage(
@@ -286,12 +295,9 @@ export function trackCreditUsage(
     : previous.slice(
         Math.max(
           0,
-          previous.findLastIndex((s) => s.at <= cutoff),
+          previous.findIndex((s) => s.at >= at - CREDIT_HISTORY_MS),
         ),
       );
-  // 以窗口起点前最后一次已知余额为基准，扣减归入首次观测到它的时间。
-  const first = samples[0];
-  if (first && first.at < cutoff) samples[0] = { at: cutoff, balance: first.balance };
   // 连续相同的读数只保留扣减时刻和末次确认。同一分钟内的扣减合并，保留窗口起点。
   if (samples.length > 1 && samples.at(-2)!.balance === samples.at(-1)!.balance) {
     samples.pop();
@@ -308,7 +314,15 @@ export function trackCreditUsage(
   if (samples.at(-1)?.at !== at || samples.at(-1)?.balance !== balance) {
     samples.push({ at, balance });
   }
-  const start = samples[0]!;
+  // 保留一周余额，但估算和旧版状态缓存都只取最近一天。跨过边界的扣减归入首次观测时间。
+  const day = samples.slice(
+    Math.max(
+      0,
+      samples.findLastIndex((s) => s.at <= cutoff),
+    ),
+  );
+  if (day[0]!.at < cutoff) day[0] = { at: cutoff, balance: day[0]!.balance };
+  const start = day[0]!;
   const elapsed = at - start.at;
   const perHour = elapsed > 0 ? ((start.balance - balance) * 60 * minute) / elapsed : 0;
   const spent = samples.at(-2)?.balance === balance ? samples.at(-2)! : samples.at(-1)!;
@@ -320,6 +334,6 @@ export function trackCreditUsage(
           lastSpentAt: DateTime.formatIso(DateTime.makeUnsafe(spent.at)),
         }
       : undefined;
-  const tracked = { ...limits, creditRate, [creditHistory]: samples };
+  const tracked = { ...limits, creditRate, [creditHistory]: day };
   return { samples, limits: tracked };
 }

@@ -18,6 +18,7 @@ import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ProviderHost from "./ProviderHost.ts";
+import { legacyCreditPeriods, type CreditPeriod } from "./usageLimits.ts";
 import { makeManagedServerProvider } from "./managedProvider.ts";
 
 const emptyCapabilities = createModelCapabilities({ optionDescriptors: [] });
@@ -706,6 +707,106 @@ describe("makeManagedServerProvider", () => {
     ).pipe(Effect.provide(layerAlwaysRunTest)),
   );
 
+  it.effect(
+    "resumes verified periods after timeouts, unowned notifications and workspace changes",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const time = (minute: number) =>
+            `2026-04-10T08:${String(minute).padStart(2, "0")}:00.000Z`;
+          const windows = [
+            { id: "secondary", kind: "weekly", label: "Weekly", usedPercent: 100 },
+          ] as const;
+          const probe = (
+            minute: number,
+            balance: number,
+            workspaceId: string | undefined = "one",
+            email = "a@example.com",
+          ) => ({
+            ...refreshedSnapshot,
+            auth: { status: "authenticated" as const, email, workspaceId },
+            usageLimits: {
+              checkedAt: time(minute),
+              windows,
+              creditBalance: balance,
+              hasUsageCredits: true,
+            },
+          });
+          const failure = { ...initialSnapshot, status: "error" as const };
+          const full = yield* Ref.make<ServerProvider>(failure);
+          const usage = yield* Ref.make(probe(10, 90));
+          const initial = legacyCreditPeriods(probe(0, 100), initialSnapshot);
+          const saved = yield* Ref.make<readonly CreditPeriod[]>(initial);
+          const provider = yield* makeManagedServerProvider<TestSettings>({
+            creditStore: { initial, save: (periods) => Ref.set(saved, periods) },
+            resolveMaintenance: () => Effect.succeed(maintenanceCapabilities),
+            getSettings: Effect.succeed({ enabled: true }),
+            streamSettings: Stream.empty,
+            haveSettingsChanged: () => false,
+            initialSnapshot: () => Effect.succeed(initialSnapshot),
+            checkProvider: Ref.get(full),
+            checkUsageLimits: Ref.get(usage),
+            refreshOnInterval: false,
+          });
+          yield* Stream.take(provider.streamChanges, 1).pipe(Stream.runDrain);
+          const push = (minute: number, balance: number) =>
+            provider.applyUsageLimits(probe(minute, balance).usageLimits);
+          const refresh = (snapshot: ServerProvider) =>
+            Ref.set(full, snapshot).pipe(Effect.andThen(provider.refresh));
+          yield* push(5, 1);
+          assert.strictEqual(yield* Ref.get(saved), initial);
+          yield* provider.refreshUsage!();
+          assert.strictEqual((yield* provider.getSnapshot).usageLimits?.creditRate?.perHour, 60);
+          yield* refresh(failure);
+          yield* push(12, 2);
+          assert.strictEqual(
+            (yield* refresh(probe(15, 85))).usageLimits?.creditRate?.observedMs,
+            15 * 60000,
+          );
+          yield* provider.suspendCreditTracking;
+          yield* push(16, 3);
+          assert.strictEqual((yield* Ref.get(saved))[0]?.samples.at(-1)?.balance, 85);
+          assert.isUndefined((yield* refresh(probe(17, 40, "two"))).usageLimits?.creditRate);
+          yield* push(18, 39);
+          assert.isUndefined(
+            (yield* refresh(probe(19, 10, "one", "b@example.com"))).usageLimits?.creditRate,
+          );
+          yield* Ref.set(usage, probe(20, 80));
+          yield* provider.refreshUsage!();
+          assert.strictEqual(
+            (yield* provider.getSnapshot).usageLimits?.creditRate?.observedMs,
+            20 * 60000,
+          );
+          yield* push(19, 1);
+          assert.strictEqual((yield* provider.getSnapshot).usageLimits?.creditBalance, 80);
+          const missing = probe(21, 5);
+          yield* refresh({ ...missing, auth: { status: "authenticated", email: "a@example.com" } });
+          yield* push(22, 4);
+          assert.strictEqual((yield* Ref.get(saved)).length, 3);
+          assert.strictEqual((yield* refresh(probe(23, 77))).usageLimits?.creditRate?.perHour, 60);
+          const beforeIncrease = yield* Ref.get(saved);
+          yield* push(24, 200);
+          assert.strictEqual(yield* Ref.get(saved), beforeIncrease);
+          yield* refresh(probe(25, 200));
+          yield* refresh(failure);
+          assert.strictEqual(
+            (yield* refresh(probe(26, 195))).usageLimits?.creditRate?.observedMs,
+            60000,
+          );
+          const recovered = probe(27, 195);
+          yield* refresh({
+            ...recovered,
+            usageLimits: { ...recovered.usageLimits, windows: [{ ...windows[0], usedPercent: 0 }] },
+          });
+          assert.isUndefined((yield* refresh(probe(28, 190))).usageLimits?.creditRate);
+          assert.strictEqual(
+            (yield* refresh(probe(29, 28, "two"))).usageLimits?.creditRate?.perHour,
+            60,
+          );
+        }),
+      ).pipe(Effect.provide(layerAlwaysRunTest)),
+  );
+
   it.effect("restores only verified balance history and counts idle time across restarts", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -748,7 +849,10 @@ describe("makeManagedServerProvider", () => {
         const launch = (cachedCreditSource: ServerProvider) =>
           Effect.gen(function* () {
             const provider = yield* makeManagedServerProvider<TestSettings>({
-              cachedCreditSource,
+              creditStore: {
+                initial: legacyCreditPeriods(cachedCreditSource, initialSnapshot),
+                save: () => Effect.void,
+              },
               resolveMaintenance: () => Effect.die("unexpected maintenance"),
               getSettings: Effect.succeed({ enabled: true }),
               streamSettings: Stream.empty,

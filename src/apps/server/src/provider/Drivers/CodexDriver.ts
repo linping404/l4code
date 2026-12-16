@@ -30,7 +30,7 @@ import {
   type CodexAdapterV2DriverEnv,
 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import { ProviderDriverError } from "../Errors.ts";
-import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
+import { makeCodexCreditStore } from "../codexCreditHistory.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
   checkCodexProviderStatus,
@@ -320,27 +320,11 @@ export const CodexDriver: ProviderDriver<
       environment: processEnv,
     }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
     const snapshotSettings = yield* makeProviderSnapshotSettingsSource(effectiveConfig);
-    const cached = enabled
-      ? yield* resolveProviderStatusCachePath({
-          cacheDir: host.paths.providerStatusCacheDir,
-          instanceId,
-        }).pipe(
-          Effect.flatMap(readProviderStatusCache),
-          Effect.provideService(FileSystem.FileSystem, fileSystem),
-          Effect.provideService(Path.Path, pathService),
-        )
+    const creditStore = enabled
+      ? yield* makeCodexCreditStore(host.paths.providerStatusCacheDir, instanceId)
       : undefined;
     const snapshot = yield* makeManagedServerProvider<ProviderSnapshotSettings<CodexSettings>>({
-      cachedCreditSource:
-        typeof cached?.usageLimits?.creditBalance === "number"
-          ? {
-              creditSamples: cached.creditSamples,
-              instanceId: cached.instanceId,
-              driver: cached.driver,
-              auth: cached.auth,
-              usageLimits: cached.usageLimits,
-            }
-          : undefined,
+      creditStore,
       resolveMaintenance,
       getSettings: snapshotSettings.getSettings,
       streamSettings: snapshotSettings.streamSettings,
@@ -396,7 +380,8 @@ export const CodexDriver: ProviderDriver<
         launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
         environment: processEnv,
       },
-      onChanged: releaseHelpers.pipe(
+      onChanged: snapshot.suspendCreditTracking.pipe(
+        Effect.andThen(releaseHelpers),
         Effect.andThen(snapshot.refresh),
         Effect.ignoreCause({ log: true }),
       ),
@@ -516,6 +501,7 @@ export const CodexDriver: ProviderDriver<
     );
     if (effectiveConfig.enabled) {
       yield* homeChanges.pipe(
+        Stream.tap(() => snapshot.suspendCreditTracking),
         Stream.debounce(Duration.millis(250)),
         Stream.runForEach(() =>
           releaseHelpers.pipe(Effect.andThen(snapshot.refresh), Effect.ignoreCause({ log: true })),

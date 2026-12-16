@@ -103,9 +103,8 @@ function createDesktopClerkBridge(
   if (environment.appUserModelId !== DIY_APP_ID) {
     return create(ElectronProtocol.getDesktopScheme(environment.isDevelopment));
   }
-  // The public build has no T3 Connect credentials or access to the upstream OAuth redirect.
-  if (environment.isPackaged) return undefined;
-  if (environment.platform !== "win32") return create();
+  // 分发包保留独立账号存储，不注册官方版的系统回跳协议。
+  if (environment.isPackaged || environment.platform !== "win32") return create();
   return withDiyOAuthCallback(
     executable,
     environment.path.join(environment.dirname, "electron", "DiyOAuthCallback.cjs"),

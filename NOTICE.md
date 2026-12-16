@@ -1,6 +1,6 @@
 # L4 Code
 
-L4 Code is an unofficial Windows build maintained by [linping404](https://github.com/linping404).
+L4 Code is an unofficial desktop build maintained by [linping404](https://github.com/linping404).
 It is based on [T3 Code v0.1.16](https://github.com/pingdotgg/t3code/tree/64fe9a63cd58b36bf61ef950796c1a2f7fcfcbff).
 It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 

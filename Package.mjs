@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
-import { execFileSync } from "node:child_process";
+import { writeWindowsExecutable } from "./WindowsBranding.mjs";
 
 const [source, output] = process.argv.slice(2).map((value) => path.resolve(value));
 if (process.platform !== "win32" || process.arch !== "x64") throw Error("Windows x64 required");
@@ -87,16 +87,8 @@ for (const name of fs.readdirSync(electron)) {
   copy(path.join(electron, name), path.join(build, name === "LICENSE" ? "LICENSE.electron.txt" : name));
 }
 const exe = path.join(build, productName + ".exe");
-copy(path.join(electron, "electron.exe"), exe);
+writeWindowsExecutable(source, exe, productName, version);
 copy(icon, path.join(resources, "icon.ico"));
-const vendors = fs.globSync("node_modules/.pnpm/electron-winstaller@*/node_modules/electron-winstaller/vendor/rcedit.exe", { cwd: source });
-if (vendors.length !== 1) throw Error("Expected one rcedit executable");
-const args = ["--set-icon", icon, "--set-file-version", version, "--set-product-version", version];
-for (const [key, value] of Object.entries({
-  CompanyName: "linping404", ProductName: productName, FileDescription: productName,
-  InternalName: productName, OriginalFilename: path.basename(exe), LegalCopyright: "L4 Code contributors / Electron contributors",
-})) args.push("--set-version-string", key, value);
-execFileSync(path.join(source, vendors[0]), [exe, ...args]);
 const app = path.join(staging, "app");
 const server = path.join(staging, "server");
 const desktopDist = path.join(source, "apps/desktop/dist-electron");

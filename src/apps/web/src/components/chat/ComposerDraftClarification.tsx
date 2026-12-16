@@ -390,7 +390,7 @@ function ClarificationQuestions(props: {
 
 type Request = { answers: string; regenerate: boolean };
 function DraftAnalysis(
-  props: DraftProps & { onApply: (text: string) => boolean; restore: ReactNode },
+  props: DraftProps & { onApply: (text: string) => boolean; restore: (() => void) | null },
 ) {
   const gt = useGT();
   const resolve = useMessages();
@@ -475,8 +475,6 @@ function DraftAnalysis(
     apply,
     dismiss(event) {
       if (
-        !result ||
-        typeof result === "string" ||
         event.defaultPrevented ||
         event.repeat ||
         event.isComposing ||
@@ -487,7 +485,9 @@ function DraftAnalysis(
         event.metaKey
       )
         return false;
-      ignore();
+      if (result && typeof result !== "string") ignore();
+      else if (props.restore) props.restore();
+      else return false;
       return true;
     },
   }));
@@ -541,7 +541,7 @@ function DraftAnalysis(
     return (
       <>
         {button}
-        {props.restore}
+        {props.restore && <RestoreDraftBanner onRestore={props.restore} />}
       </>
     );
   if (result.kind === "questions") {
@@ -638,6 +638,42 @@ function DraftAnalysis(
   );
 }
 
+function RestoreDraftBanner({ onRestore }: { onRestore: () => void }) {
+  return (
+    <ComposerBanner.Attachment>
+      <ComposerBanner.Root data-draft-clarification="restore">
+        <ComposerBanner.Row>
+          <ComposerBanner.Icon>
+            <PencilLineIcon />
+          </ComposerBanner.Icon>
+          <ComposerBanner.Content>
+            <T>Draft updated. Review before sending.</T>
+          </ComposerBanner.Content>
+          <ComposerBanner.Actions>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              aria-keyshortcuts="Escape"
+              onClick={onRestore}
+            >
+              <Undo2Icon />
+              <T>Restore original</T>
+              <kbd
+                aria-hidden="true"
+                dir="ltr"
+                className="font-sans opacity-80 pointer-coarse:hidden"
+              >
+                Esc
+              </kbd>
+            </Button>
+          </ComposerBanner.Actions>
+        </ComposerBanner.Row>
+      </ComposerBanner.Root>
+    </ComposerBanner.Attachment>
+  );
+}
+
 export function ComposerDraftClarification(
   props: DraftProps & {
     readEditor: () => { value: string };
@@ -656,36 +692,15 @@ export function ComposerDraftClarification(
     props.readEditor().value === prompt &&
     props.replace(0, prompt.length, text, { expectedText: prompt });
   const restore =
-    applied && prompt.startsWith(applied.text) ? (
-      <ComposerBanner.Attachment>
-        <ComposerBanner.Root>
-          <ComposerBanner.Row>
-            <ComposerBanner.Icon>
-              <PencilLineIcon />
-            </ComposerBanner.Icon>
-            <ComposerBanner.Content>
-              <T>Draft updated. Review before sending.</T>
-            </ComposerBanner.Content>
-            <ComposerBanner.Actions>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={() => {
-                  if (swap(applied.original + prompt.slice(applied.text.length))) {
-                    dismiss(applied.original);
-                    setApplied(null);
-                  }
-                }}
-              >
-                <Undo2Icon />
-                <T>Restore original</T>
-              </Button>
-            </ComposerBanner.Actions>
-          </ComposerBanner.Row>
-        </ComposerBanner.Root>
-      </ComposerBanner.Attachment>
-    ) : null;
+    applied && prompt.startsWith(applied.text)
+      ? () => {
+          const original = applied.original + prompt.slice(applied.text.length);
+          if (swap(original)) {
+            dismiss(original);
+            setApplied(null);
+          }
+        }
+      : null;
   return (
     <DraftAnalysis
       {...props}

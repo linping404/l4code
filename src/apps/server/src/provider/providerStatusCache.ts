@@ -12,18 +12,16 @@ import * as Schema from "effect/Schema";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 
+export const CreditSample = Schema.Struct({
+  at: Schema.Finite,
+  balance: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
+});
+
 const decodeProviderStatusCache = Schema.decodeUnknownEffect(
   Schema.fromJsonString(
     Schema.Struct({
       ...ServerProviderSchema.fields,
-      creditSamples: Schema.optional(
-        Schema.Array(
-          Schema.Struct({
-            at: Schema.Finite,
-            balance: Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)),
-          }),
-        ).check(Schema.isMaxLength(1443)),
-      ),
+      creditSamples: Schema.optional(Schema.Array(CreditSample).check(Schema.isMaxLength(1443))),
     }),
   ),
 );

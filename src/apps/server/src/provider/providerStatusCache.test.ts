@@ -7,6 +7,9 @@ import {
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as DateTime from "effect/DateTime";
+import * as Path from "effect/Path";
+import { makeCodexCreditStore } from "./codexCreditHistory.ts";
 import * as FileSystem from "effect/FileSystem";
 import { trackCreditUsage } from "@t3tools/provider-core/server/usageLimits";
 
@@ -38,6 +41,63 @@ const makeProvider = (
 });
 
 it.layer(NodeServices.layer)("providerStatusCache", (it) => {
+  it.effect(
+    "migrates once and keeps account history when a failed probe replaces the status cache",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const dir = yield* fs.makeTempDirectoryScoped();
+          const checked = yield* DateTime.now;
+          const now = DateTime.toEpochMillis(checked);
+          const provider = makeProvider(CODEX_DRIVER, {
+            auth: { status: "authenticated", email: "Test@example.com", workspaceId: "one" },
+            usageLimits: trackCreditUsage(
+              {
+                checkedAt: DateTime.formatIso(checked),
+                creditBalance: 80,
+                hasUsageCredits: true,
+                windows: [{ id: "secondary", kind: "weekly", label: "Weekly", usedPercent: 100 }],
+              },
+              [{ at: now - 3600000, balance: 100 }],
+            ).limits,
+          });
+          const filePath = path.join(dir, "codex.json");
+          yield* writeProviderStatusCache({ filePath, provider });
+          const open = makeCodexCreditStore(dir, provider.instanceId);
+          const store = yield* open;
+          const period = store.initial[0]!;
+          assert.strictEqual(period.email, "test@example.com");
+          assert.strictEqual(period.samples.length, 2);
+          yield* writeProviderStatusCache({
+            filePath,
+            provider: makeProvider(CODEX_DRIVER, { auth: { status: "unknown" } }),
+          });
+          assert.deepStrictEqual((yield* open).initial, store.initial);
+          yield* store.save([
+            { ...period, workspaceId: "two" },
+            period,
+            {
+              ...period,
+              workspaceId: "expired",
+              samples: [{ at: now - 8 * 86400000, balance: 5 }],
+            },
+          ]);
+          const reopened = yield* open;
+          assert.deepStrictEqual(
+            reopened.initial.map((p) => p.workspaceId),
+            ["two", "one"],
+          );
+          assert.isEmpty(
+            (yield* makeCodexCreditStore(
+              dir,
+              defaultInstanceIdForDriver(ProviderDriverKind.make("claudeAgent")),
+            )).initial,
+          );
+        }),
+      ),
+  );
   it.effect("stores credit history locally without adding samples to client JSON", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

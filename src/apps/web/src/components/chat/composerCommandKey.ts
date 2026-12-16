@@ -325,8 +325,12 @@ export function composerCommandKeyHandler(input: {
     if (key === "Enter" && isTaskItem) return false;
     if (key === "Enter") return applyListEdit(event, listContinuationForEnter);
     if (key === "Tab" && !event.shiftKey) {
-      if (applyListEdit(event, listIndentForTab)) return true;
-      return canAcceptSuggestion && !event.repeat && input.enhancement?.apply() === true;
+      if (canAcceptSuggestion && !event.defaultPrevented && !event.repeat && input.enhancement) {
+        const selection = composerEditorRef.current?.readSelectionRange();
+        if (selection && selection.start === selection.end && input.enhancement.apply())
+          return true;
+      }
+      return applyListEdit(event, listIndentForTab);
     }
     return false;
   };

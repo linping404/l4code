@@ -122,6 +122,44 @@ describe.each([false, true])("prompt suggestion keys (rich text: %s)", (richText
   });
 });
 
+describe("提示词增强与列表缩进", () => {
+  it("有可用建议时 Tab 先采纳，否则正常缩进", () => {
+    const { input, applyPromptReplacement, submitComposer } = setup("- 第一项\n- 第二项", true);
+    const apply = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    const onKey = composerCommandKeyHandler({ ...input, enhancement: { apply, dismiss: vi.fn() } });
+    expect(onKey("Tab", keyEvent("Tab", false))).toBe(true);
+    expect(apply).toHaveBeenCalledOnce();
+    expect(applyPromptReplacement).not.toHaveBeenCalled();
+    expect(onKey("Tab", keyEvent("Tab", false))).toBe(true);
+    expect(applyPromptReplacement).toHaveBeenCalledOnce();
+    expect(submitComposer).not.toHaveBeenCalled();
+  });
+
+  it("组词、组合键、长按、已处理的按键和选区不采纳增强", () => {
+    const { input } = setup("编辑草稿", true);
+    const apply = vi.fn(() => true);
+    const onKey = composerCommandKeyHandler({ ...input, enhancement: { apply, dismiss: vi.fn() } });
+    for (const flag of [
+      "isComposing",
+      "shiftKey",
+      "ctrlKey",
+      "altKey",
+      "metaKey",
+      "repeat",
+      "defaultPrevented",
+    ]) {
+      onKey("Tab", { ...keyEvent("Tab", false), [flag]: true });
+    }
+    onKey("Tab", { ...keyEvent("Tab", false), keyCode: 229 });
+    vi.spyOn(input.composerEditorRef.current!, "readSelectionRange").mockReturnValue({
+      start: 0,
+      end: 2,
+    });
+    onKey("Tab", keyEvent("Tab", false));
+    expect(apply).not.toHaveBeenCalled();
+  });
+});
+
 describe.each([false, true])("composer list keys (rich text: %s)", (richText) => {
   it.each([{ prompt: "1. item", key: "Enter", shift: true }])(
     "edits lists only in rich text for $key on $prompt",
@@ -164,6 +202,16 @@ describe("composer menu arrows", () => {
       submitComposer,
     };
   }
+
+  it("补全菜单优先处理 Tab 和 Esc", () => {
+    const enhancement = { apply: vi.fn(() => true), dismiss: vi.fn(() => true) };
+    const { onKey, onSelectComposerItem } = setupOpenMenu({ enhancement });
+    expect(onKey("Tab", keyEvent("Tab", false))).toBe(true);
+    expect(onSelectComposerItem).toHaveBeenCalledOnce();
+    expect(onKey("Escape", keyEvent("Escape", false))).toBe(true);
+    expect(enhancement.apply).not.toHaveBeenCalled();
+    expect(enhancement.dismiss).not.toHaveBeenCalled();
+  });
 
   it("moves the highlight on a plain arrow", () => {
     const { onKey, nudgeComposerMenuHighlight } = setupOpenMenu();

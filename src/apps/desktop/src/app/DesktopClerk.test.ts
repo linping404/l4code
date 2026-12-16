@@ -187,30 +187,34 @@ describe("DesktopClerk", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("does not initialize the Clerk bridge in the packaged L4 app", () =>
-    Effect.gen(function* () {
-      const events: string[] = [];
-      yield* Layer.build(
-        layerDesktopClerk(
-          false,
-          events,
-          "win32",
-          undefined,
-          undefined,
-          undefined,
-          clerkStateDir,
-          "local.T3CodeDIY",
-          true,
-        ),
-      );
-      assert.deepEqual(events.slice(0, 2), [
-        "setPath:userData:/tmp/app-data/t3code-v2",
-        "requestSingleInstanceLock",
-      ]);
-      assert.equal(createClerkBridgeMock.mock.calls.length, 0);
-      assert.equal(protocol.setAsDefaultProtocolClient.mock.calls.length, 0);
-      assert.equal(protocol.removeAsDefaultProtocolClient.mock.calls.length, 0);
-    }).pipe(Effect.scoped),
+  it.effect.each(["linux", "darwin", "win32"] as const)(
+    "keeps Connect storage without claiming the official callback in packaged L4 on %s",
+    (platform) =>
+      Effect.gen(function* () {
+        createClerkBridgeMock.mockReturnValue({ cleanup: vi.fn(), isPrimaryInstance: true });
+        const events: string[] = [];
+        yield* Layer.build(
+          layerDesktopClerk(
+            false,
+            events,
+            platform,
+            undefined,
+            undefined,
+            undefined,
+            clerkStateDir,
+            "local.T3CodeDIY",
+            true,
+          ),
+        );
+        assert.deepEqual(events.slice(0, 2), [
+          "setPath:userData:/tmp/app-data/t3code-v2",
+          "requestSingleInstanceLock",
+        ]);
+        assert.equal(createClerkBridgeMock.mock.calls.length, 1);
+        assert.isUndefined(createClerkBridgeMock.mock.calls[0]?.[0].renderer);
+        assert.equal(protocol.setAsDefaultProtocolClient.mock.calls.length, 0);
+        assert.equal(protocol.removeAsDefaultProtocolClient.mock.calls.length, 0);
+      }).pipe(Effect.scoped),
   );
 
   it.each([

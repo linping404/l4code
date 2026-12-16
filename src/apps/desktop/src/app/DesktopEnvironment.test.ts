@@ -95,6 +95,20 @@ describe("DesktopEnvironment", () => {
       assert.equal(environment.stateDir, "/Users/alice/AppData/Local/L4 Code/Data/userdata");
       assert.equal(environment.appDataDirectory, "/Users/alice/AppData/Local/L4 Code/Roaming");
 
+      const mac = yield* makeEnvironment({ ...input, platform: "darwin" }, inherited);
+      assert.equal(mac.stateDir, "/Users/alice/Library/Application Support/L4 Code/Data/userdata");
+      assert.equal(mac.serverRoot, defaultInput.appPath);
+      const linux = yield* makeEnvironment(
+        { ...input, platform: "linux" },
+        {
+          ...inherited,
+          XDG_DATA_HOME: "/custom/data",
+        },
+      );
+      assert.equal(linux.stateDir, "/custom/data/l4code/Data/userdata");
+      assert.equal(linux.appDataDirectory, "/custom/data/l4code/Roaming");
+      assert.equal(linux.linuxDesktopEntryName, "local.T3CodeDIY.desktop");
+      assert.equal(linux.appUserModelId, "local.T3CodeDIY");
       const isolated = yield* makeEnvironment(input, {
         ...inherited,
         L4CODE_PROFILE_ROOT: "/test/profile",
