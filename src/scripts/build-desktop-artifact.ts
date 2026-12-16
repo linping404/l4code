@@ -3034,7 +3034,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.deb = {
       // FPM runs outside the staged app directory, so source paths must be absolute.
       fpm: l4
-        ? [`${path.join(repoRoot, "LICENSE")}=/usr/share/doc/l4code/copyright`]
+        ? [
+            `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/l4code/copyright`,
+            // 不发布官方版更新源时，electron-builder 不会自动写入 DEB 标识。
+            `${path.join(repoRoot, "apps/desktop/resources/linux/l4-package-type")}=/opt/L4 Code/resources/package-type`,
+          ]
         : [
             `${path.join(repoRoot, "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml")}=/usr/share/metainfo/com.t3tools.t3code.metainfo.xml`,
             `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/t3code/copyright`,

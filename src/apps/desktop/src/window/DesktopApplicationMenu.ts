@@ -217,7 +217,12 @@ export const make = Effect.gen(function* () {
     );
 
     const checkForUpdatesClick = () => {
-      runMenuEffect("check-for-updates", handleCheckForUpdatesMenuClick);
+      runMenuEffect(
+        "check-for-updates",
+        environment.appUserModelId === DIY_APP_ID
+          ? dispatchMenuAction("open-l4-updates")
+          : handleCheckForUpdatesMenuClick,
+      );
     };
     const settingsClick = () => {
       runMenuEffect("open-settings", dispatchMenuAction("open-settings"));
@@ -445,21 +450,21 @@ export const make = Effect.gen(function* () {
         role: "help",
         label: m(msg({ context: "menu bar title" })`Help`),
         submenu: [
-          environment.appUserModelId === DIY_APP_ID
-            ? {
-                label: m(msg("Open releases")),
-                click: () =>
-                  runMenuEffect(
-                    "open-releases",
-                    Effect.flatMap(ElectronShell.ElectronShell, (shell) =>
-                      shell.openExternal(`${DIY_RELEASES_URL}/latest`).pipe(Effect.asVoid),
+          { label: m(msg("Check for Updates...")), click: checkForUpdatesClick },
+          ...(environment.appUserModelId === DIY_APP_ID
+            ? [
+                {
+                  label: m(msg("Open releases")),
+                  click: () =>
+                    runMenuEffect(
+                      "open-releases",
+                      Effect.flatMap(ElectronShell.ElectronShell, (shell) =>
+                        shell.openExternal(`${DIY_RELEASES_URL}/latest`).pipe(Effect.asVoid),
+                      ),
                     ),
-                  ),
-              }
-            : {
-                label: m(msg("Check for Updates...")),
-                click: checkForUpdatesClick,
-              },
+                },
+              ]
+            : []),
         ],
       },
     );

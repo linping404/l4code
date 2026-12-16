@@ -1,9 +1,9 @@
 import { CLI_RELEASES_PAGE_URL } from "@t3tools/shared/cliRelease";
-import { DIY_DOWNLOAD_URL } from "@t3tools/shared/diyBranding";
 import { useGT } from "gt-react";
 import { ArrowUpCircleIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { APP_VERSION } from "../branding";
+import { L4UpdateSettings } from "./L4UpdateSettings";
 import { AboutVersionTitle } from "./settings/AboutVersionTitle";
 import { SettingsRow } from "./settings/settingsLayout";
 import { useSearchableSetting } from "./settings/settingsSearch";
@@ -61,20 +61,7 @@ export function UpstreamSettings() {
   const alerts = setting("upstream-notifications");
   return (
     <>
-      <SettingsRow
-        id={setting("app-version").id}
-        title={gt`L4 Code updates`}
-        description={gt`Download updates from GitHub and install them manually.`}
-        control={
-          <Button
-            render={<a href={DIY_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" />}
-            variant="outline"
-            size="sm"
-          >
-            {gt`Release notes`} ↗
-          </Button>
-        }
-      />
+      <L4UpdateSettings />
       <SettingsRow
         title={gt`Official T3 Code`}
         description={

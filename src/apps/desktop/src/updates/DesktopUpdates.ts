@@ -8,7 +8,11 @@ import {
   type DesktopUpdateChannel,
   type DesktopUpdateCheckResult,
   type DesktopUpdateState,
+  type L4UpdateRequest,
+  type L4UpdateState,
 } from "@t3tools/contracts";
+import * as Electron from "electron";
+import { l4Target, makeL4Updater } from "./L4Updates.ts";
 import { DIY_APP_ID } from "@t3tools/shared/diyBranding";
 import { errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
@@ -206,6 +210,7 @@ export class DesktopUpdates extends Context.Service<
   DesktopUpdates,
   {
     readonly getState: Effect.Effect<DesktopUpdateState>;
+    readonly l4Update?: (request: L4UpdateRequest) => Promise<L4UpdateState>;
     readonly isActionActive: Effect.Effect<boolean>;
     readonly isInstallActive: Effect.Effect<boolean>;
     readonly subscribe: Effect.Effect<
@@ -1390,6 +1395,18 @@ export const make = Effect.gen(function* () {
   });
 
   return DesktopUpdates.of({
+    ...(isDiy && policy.mode !== "off" && policy.feedUrl === undefined
+      ? {
+          l4Update: makeL4Updater(
+            l4Target(environment.platform, environment.runtimeInfo.hostArch, isDebPackage),
+            {
+              downloads: () => Electron.app.getPath("downloads"),
+              reveal: (file) => Electron.shell.showItemInFolder(file),
+              open: (file) => Electron.shell.openPath(file),
+            },
+          ),
+        }
+      : {}),
     getState: Ref.get(updateStateRef),
     isActionActive: activeUpdateAction.pipe(Effect.map(Option.isSome)),
     isInstallActive: activeUpdateAction.pipe(
