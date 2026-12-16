@@ -8,38 +8,45 @@ L4 Code 是一款适合同时处理多个项目的 AI 编程工作台。你可�
 
 由 [linping404](https://github.com/linping404) 维护，基于 [T3 Code v0.1.16](https://github.com/pingdotgg/t3code/tree/v0.1.16) 的非官方增强版。与 T3 Tools, Inc. 无隶属关系，未经其背书，也不由其维护。
 
-## 0.2.0 桌面测试版
+## 下载 L4 Code 0.2.0
 
-本分支用于构建和验证三平台版本。[自动检查](.github/workflows/desktop.yml)会打开合成会话、运行终端命令，并在重启后检查项目便签。构建结果以对应提交的 [Actions](https://github.com/linping404/l4code/actions) 记录为准。测试分支不会发布正式安装包。
-
-| 平台 | 本机构建产物 | 打开方式 |
+| 平台 | 下载与校验 | 安装方式 |
 | --- | --- | --- |
-| Windows x64 | `L4-Code-0.2.0-windows-x64.zip` | 完整解压后启动 `L4 Code.exe` |
-| macOS Apple Silicon | `L4-Code-0.2.0-macos-arm64.dmg` | 打开磁盘映像，将 L4 Code 拖到「应用程序」 |
-| Linux x64 | `L4-Code-0.2.0-linux-x64.AppImage`、`.deb` | 为 AppImage 添加执行权限后运行，或在 Ubuntu 24.04 上用系统安装器安装 DEB |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip.sha256) | 完整解压到新目录，启动 `L4 Code.exe` |
+| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg.sha256) | 打开磁盘映像，拖入「应用程序」 |
+| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg.sha256) | 选择 x64 版本，拖入「应用程序」 |
+| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage.sha256) | 添加执行权限后运行，保留原文件以便回退 |
+| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb.sha256) | 在 Ubuntu 24.04 上用系统安装器打开 |
 
-Intel Mac 可构建本机 x64 测试包。先用 `rustup target add aarch64-apple-darwin` 安装目标工具链，再为构建命令添加 `-AlsoBuildMacArm64` 可同时生成 Apple Silicon DMG。工作流在 Intel 上检查交叉构建包的架构与签名，Apple Silicon 启动测试单独运行。
+**从 v0.1.0 升级**　请先结束任务、退出程序并备份资料目录。旧版没有应用内更新入口，需要手动下载一次。把 ZIP 解压到新文件夹，从中打开新版即可沿用原有设置、会话和项目便签。保留旧目录，确认新版正常后再清理。
 
-运行前请对照同目录的 `.sha256` 文件校验。Windows 测试包未签名，macOS 测试包使用临时签名，没有 Developer ID 签名或 Apple 公证。系统可能阻止来自网络的测试包运行。
+Windows 版未签名。macOS 版仅使用临时签名，未经 Developer ID 签名或 Apple 公证，系统可能阻止打开。请核对来源与对应的 SHA-256，校验不一致时请勿运行。GitHub 的 Source code 压缩包仅供构建使用。
 
-测试版使用本机后端和手动更新。T3 Connect 默认关闭。登录请使用自己的账号，测试包保留独立账号存储，不接管官方版的浏览器回跳协议，暂不支持依赖该回跳的第三方登录。Wi-Fi 联动仅在 Windows 上可用。托管 WSL 后端未随包提供。
+## 第一次使用
 
-## 已发布的 Windows 0.1.0
+按引导配置 Codex、Claude Code 等智能体，或选「不使用智能体直接开始」浏览界面。模型服务可能需要另装工具、登录或付费。界面可在「设置 → 通用」里切换语言。公开版使用本机后端，T3 Connect 默认关闭，依赖官方版浏览器回跳的第三方登录暂不可用。Wi-Fi 联动仅限 Windows，未附带托管 WSL 后端。
 
-1. 下载 [L4-Code-0.1.0-windows-x64.zip](https://github.com/linping404/l4code/releases/download/v0.1.0/L4-Code-0.1.0-windows-x64.zip)，将整个压缩包解压到本地文件夹。GitHub 自动生成的 Source code 是源码。
-2. 打开解压后的 **L4 Code** 文件夹，双击 **L4 Code.exe**。保留同目录的文件和子目录。使用桌面应用无需安装 Node.js 或构建工具。
-3. 按引导设置自己的智能体，例如 Codex 或 Claude Code。可以先选择「不使用智能体直接开始」浏览界面。模型服务可能需要另外安装命令行工具、登录或付费。
-4. 打开「设置 → L4 Code 增强」查看功能。标有 `++` 的设置可以直接调整。界面跟随系统语言，也可以在「设置 → 通用」中切换。
+## 亮点功能
 
-首版支持 Windows x64 本机后端，采用手动更新。暂不提供托管 T3 Connect 登录、应用内托管 WSL 后端或其他平台的安装包。
+### 在应用内检查更新
 
-**下载校验**　此版本没有 Windows 代码签名。请核对来源，并将下面命令的输出与同一 [Release](https://github.com/linping404/l4code/releases/tag/v0.1.0) 中的 `.sha256` 文件对照。若不一致，请勿运行。
+打开「设置 → 关于 → L4 Code 更新」，点击「检查更新」。有新版时，应用会匹配系统、处理器和包格式，确认下载后显示进度，支持取消。文件保存到系统下载目录的独立子文件夹，通过大小与 SHA-256 校验后才可继续。Windows 可直接解压并定位新程序，macOS 和 DEB 打开系统安装器，AppImage 会获得执行权限并在文件管理器中显示。完成任务并退出旧版后再切换。官方版提醒只提供版本信息。
 
-```powershell
-Get-FileHash -Algorithm SHA256 .\L4-Code-0.1.0-windows-x64.zip
-```
+![设置中的 L4 Code 更新入口](screenshots/updates-zh.png)
 
-## 值得试试
+### 给项目留一张便签
+
+把鼠标移到侧栏项目旁的便签图标，记录发布清单或下一步。便签在本机保存，切换会话后仍能看到。
+
+![项目便签里的发布检查清单](screenshots/project-notes-zh.png)
+
+### 在一个地方调整常用功能
+
+「设置 → L4 Code 增强」集中列出模型预设、提示词增强、会话主题和自动归档。分点写需求时也可以按 Tab 采纳增强建议，按 Esc 恢复原文。
+
+![L4 Code 增强设置](screenshots/enhancements-zh.png)
+
+## 使用技巧
 
 | 想做的事 | 操作 |
 | --- | --- |
@@ -52,8 +59,6 @@ Get-FileHash -Algorithm SHA256 .\L4-Code-0.1.0-windows-x64.zip
 ## 资料和更新
 
 Windows 资料默认保存在 `%USERPROFILE%\AppData\Local\L4 Code`，macOS 使用 `~/Library/Application Support/L4 Code`，Linux 使用 `$XDG_DATA_HOME/l4code`（默认 `~/.local/share/l4code`）。0.2.0 首次配置为 Codex 和 Claude Code 分别创建独立目录。升级沿用已有设置。提示词增强默认手动触发，AI 话题整理、自动更新标题和产品使用分析默认关闭。开启自动增强会发送尚未提交的草稿，详见[隐私说明](PRIVACY.md)。
-
-升级前结束运行中的任务，完全退出程序，备份资料目录。将新版本解压到**新文件夹**，从那里启动。删除旧程序目录不会删除上述资料。在「关于」里看到的官方版更新仅供参考，L4 Code 的新版本发布在[这里](https://github.com/linping404/l4code/releases)。
 
 ## 从源码构建
 

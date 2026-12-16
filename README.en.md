@@ -6,36 +6,43 @@ L4 Code is a desktop workspace for coding with AI across multiple projects. Chec
 
 [linping404](https://github.com/linping404) maintains this unofficial fork of [T3 Code v0.1.16](https://github.com/pingdotgg/t3code/tree/v0.1.16). It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.
 
-## Desktop test build 0.2.0
+## Download L4 Code 0.2.0
 
-The [workflow](.github/workflows/desktop.yml) builds on each target OS, runs a terminal command, opens a synthetic conversation and checks a project note after a restart. See [Actions](https://github.com/linping404/l4code/actions) for results by commit. This branch does not publish releases.
-
-| Platform | Local build | How to open |
+| Platform | Download and verify | Installation |
 | --- | --- | --- |
-| Windows x64 | `L4-Code-0.2.0-windows-x64.zip` | Extract the full archive and open `L4 Code.exe` |
-| macOS Apple Silicon | `L4-Code-0.2.0-macos-arm64.dmg` | Open the image and drag L4 Code to Applications |
-| Linux x64 | `L4-Code-0.2.0-linux-x64.AppImage` and `.deb` | Make the AppImage executable or install the DEB on Ubuntu 24.04 |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip.sha256) | Extract the entire archive into a new folder and run `L4 Code.exe` |
+| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg.sha256) | Open the disk image and drag L4 Code to Applications |
+| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg.sha256) | Use the x64 image and drag L4 Code to Applications |
+| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage.sha256) | Make the file executable and launch it. Keep the old file for rollback |
+| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |
 
-Intel Macs can build a native x64 test package. Install the extra target with `rustup target add aarch64-apple-darwin` and pass `-AlsoBuildMacArm64` to also produce an Apple Silicon DMG. The Intel job checks the cross-built package's architecture and signature. A separate Apple Silicon job tests launching the app.
+**Upgrading from v0.1.0**　Finish your tasks, quit the app and back up your data first. The first release has no in-app updater, so download this ZIP manually once. Extract it into a new folder and launch the new executable. Your settings, threads and project notes carry over. Keep the previous folder until you have checked the new version.
 
-Verify the matching `.sha256` before running. The Windows build is unsigned. The Mac build has an ad hoc signature without Developer ID or notarization. Your system may block downloaded builds.
+Windows builds are unsigned. macOS builds are ad hoc signed without Developer ID or Apple notarization. Your system may block them. Check the source and matching SHA-256 before running. Stop if the checksum differs. GitHub's Source code archives are for developers.
 
-The app uses a local backend and manual updates. T3 Connect is off by default. Use your own account. Test builds keep separate account storage and leave the official app’s browser callback unchanged. Third-party sign-in flows that require that callback are unavailable. Wi-Fi controls are Windows-only. The managed WSL backend is not bundled.
+## Getting started
 
-## Windows release 0.1.0
+Set up an agent such as Codex or Claude Code, or choose **Start without an agent** to explore. Providers may require additional tools, a login or a paid plan. Change the language in **Settings → General**. The app runs a local backend. T3 Connect is off by default and sign-in flows that require the official app’s browser callback are unavailable. Wi-Fi controls are Windows-only. The managed WSL backend is not bundled.
 
-1. Download [L4-Code-0.1.0-windows-x64.zip](https://github.com/linping404/l4code/releases/download/v0.1.0/L4-Code-0.1.0-windows-x64.zip). GitHub's Source code archives are for developers.
-2. Extract the entire ZIP and open **L4 Code → L4 Code.exe**. Keep the other files alongside it. You do not need Node.js or build tools to open the app.
-3. Set up your own agent, such as Codex or Claude Code, or choose **Start without an agent** to explore. Your provider may require additional software, a sign-in or a paid subscription.
-4. Open **Settings → L4 Code enhancements**. Look for `++` next to customizable features. The app follows your system language on first use. To change it, open **Settings → General → Language**.
+## Highlights
 
-The first release runs the backend locally on Windows x64. Updates are manual. Managed T3 Connect sign-in and an app-managed WSL backend are unavailable in this release.
+### Check for updates in the app
 
-**Verify your download.** This release is unsigned. Check the download source and compare the result below with the matching `.sha256` file on the [release page](https://github.com/linping404/l4code/releases/tag/v0.1.0). Do not run the app if the values differ.
+Go to **Settings → About → L4 Code updates** and select **Check for updates**. L4 Code finds the package for your OS, processor and installation format. You can track or cancel the download. The app saves it in a new folder inside Downloads and verifies its size and SHA-256. On Windows, extract the ZIP and locate the new executable from the app. On macOS and Debian-based systems, open the installer. AppImage users can reveal the executable file. Finish your work and quit the old version before switching. Upstream notifications are informational only.
 
-```powershell
-Get-FileHash -Algorithm SHA256 .\L4-Code-0.1.0-windows-x64.zip
-```
+![L4 Code update controls in Settings](screenshots/updates-en.png)
+
+### Leave a note for your next session
+
+Hover over the note icon beside a project to edit a checklist or write down the next step. Notes stay on this computer and remain visible across threads.
+
+![A release checklist in a project note](screenshots/project-notes-en.png)
+
+### Fine-tune your workflow
+
+Open **Settings → L4 Code enhancements** for model presets, prompt enhancement, conversation topics and automatic archiving. When drafting a list, press Tab to accept a suggestion or Esc to restore your original text.
+
+![L4 Code enhancements in Settings](screenshots/enhancements-en.png)
 
 ## Features and data
 
