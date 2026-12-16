@@ -1,0 +1,64 @@
+import { msg, T, useGT } from "gt-react";
+
+import { APP_VERSION } from "../../branding";
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { InlineButton } from "../ui/button";
+import { stackedThreadToast, toastManager } from "../ui/toast";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+
+export function AboutVersionTitle({
+  label,
+  version = APP_VERSION,
+  build,
+}: {
+  label?: string;
+  version?: string;
+  build?: string;
+}) {
+  const gt = useGT();
+  const { copyToClipboard } = useCopyToClipboard<void>({
+    target: {
+      target: "version",
+      unavailableMessage: msg("Clipboard API is unavailable while copying version."),
+      failureMessage: msg("Failed to copy version to the clipboard."),
+    },
+    onError: (error) => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: gt`Could not copy version`,
+          description: error.message,
+        }),
+      );
+    },
+  });
+
+  return (
+    <span className="inline-flex items-baseline gap-2">
+      <span>{label ?? <T>Upstream version</T>}</span>
+      <code className="text-2xs font-medium">
+        <SharedTooltipTrigger
+          render={
+            <InlineButton
+              tone="muted"
+              aria-label={gt`Copy version ${{ version }}`}
+              onClick={() => copyToClipboard(version, undefined)}
+            >
+              {version}
+            </InlineButton>
+          }
+          label={
+            <>
+              {build && (
+                <span className="block font-mono">
+                  {gt`Build number`} {build}
+                </span>
+              )}
+              <T>Copy version</T>
+            </>
+          }
+        />
+      </code>
+    </span>
+  );
+}

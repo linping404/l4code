@@ -1,0 +1,8 @@
+/.build/
+/out/
+node_modules/
+.env*
+*.log
+*.tsbuildinfo
+Thumbs.db
+.DS_Store

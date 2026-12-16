@@ -1,0 +1,32 @@
+# L4 Code 隐私说明
+
+适用于 Windows x64 公开版 v0.1.0。下方附英文说明。
+
+**本机资料**　应用默认把会话、设置、日志和浏览器资料保存在 `%USERPROFILE%\AppData\Local\L4 Code`。项目便签保存在本机。会话图片可能保留本地快照，默认保留 30 天，删除会话时提前清理。移除程序文件夹会保留这些资料。清除资料前请退出应用并确认已备份所需内容。各智能体工具可能另行保存登录信息、历史和缓存。
+
+**智能体与模型**　使用智能体时，所选服务商会处理请求。根据你的操作与授权，请求可能包含提示词、附件、历史消息、代码、文件路径和工具输出。初次引导中选择扫描已有会话，会读取所选来源的本地历史。请只打开可信项目，在批准文件或命令访问前检查权限。服务商的数据保留和计费规则由其自行制定。
+
+**可选的 AI 请求**
+
+- 提示词增强默认为手动。点击双星后会把草稿正文及最多四条近期提示词发给增强模型。启用自动模式后，停笔即可触发，**即使你还没有发送草稿**。默认等待 3 秒，处理最多 4,000 个字符。草稿附件和引用原文不随增强请求发送。自动模式可能在编辑期间预先连接模型服务。
+- AI 话题整理和自动更新标题默认关闭。开启话题整理后，服务端会将话题列表与近期消息片段交给模型。打开自动标题更新后，话题变化时可能额外请求模型。可在会话设置中关闭这些功能。额外请求可能消耗额度。
+
+**其他网络连接**　产品使用分析和中继追踪默认关闭。应用和智能体工具仍可能联网获取模型清单、提供方状态或版本信息。打开「关于」会向 GitHub 查询官方版版本。官方版后台更新提醒与 IP 检测默认关闭。手动查询或开启自动 IP 检测时，第三方检测服务可以看到发起请求的公网 IP。连接外部仓库、服务或远程环境时，相关服务会收到完成操作所需的请求。
+
+**公开反馈**　[GitHub Issues](https://github.com/linping404/l4code/issues) 对公众可见。提交前请去除令牌、用户名、个人路径、会话和私有代码。
+
+## Privacy notice in English
+
+This notice covers L4 Code v0.1.0 for Windows x64.
+
+The default data directory is `%USERPROFILE%\AppData\Local\L4 Code`. It holds conversations, settings, logs and browser data. Project notes stay local. Local image snapshots may be retained for 30 days and removed earlier when you delete the thread. Removing the program folder leaves this data in place. Quit the app and back up anything you need before deleting data. Agent tools may store separate credentials, history and caches.
+
+Your chosen provider processes agent requests. Depending on your actions and permissions, these may include prompts, attachments, history, source code, paths and tool results. Opting into history discovery reads the selected tools’ local history. Review project access and command permissions carefully. Each provider sets its own retention and billing policies.
+
+Prompt enhancement starts in manual mode. Clicking the stars sends draft text and up to four recent prompts to the enhancement model. Automatic mode can connect early and **send drafts before you submit them**, by default after three seconds of inactivity, up to 4,000 characters. Draft attachments and the original contents of references stay out of this request.
+
+AI topics and automatic title updates are off by default. Topics send the topic list and recent excerpts for classification. When enabled, title reviews can make additional requests as the topic changes. You can turn these features off in thread settings. Extra requests may use your quota.
+
+Product analytics and relay tracing are off by default. Model catalogs, provider status and version checks may still use the network. About checks GitHub for the upstream version. Background upstream notifications and IP reputation checks are off by default. Running an IP check exposes your public IP to the third-party service. External repositories, remote environments and integrations receive requests necessary for the actions you take.
+
+[GitHub issues](https://github.com/linping404/l4code/issues) are public. Remove credentials, personal details, paths, conversations and private code before posting.

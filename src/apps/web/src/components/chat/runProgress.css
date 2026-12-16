@@ -1,0 +1,16 @@
+@keyframes task-globe {
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-task-orbit] {
+    animation: task-globe 9s linear infinite;
+  }
+}
+
+[data-task-ticks] {
+  background-image: radial-gradient(circle, currentColor 0.65px, transparent 0.9px);
+  background-size: 10px 100%;
+}
