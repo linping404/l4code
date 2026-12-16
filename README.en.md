@@ -16,6 +16,8 @@ L4 Code is a desktop workspace for coding with AI across multiple projects. Chec
 | Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage.sha256) | Make the file executable and launch it. Keep the old file for rollback |
 | Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |
 
+**Apple Silicon testing**　The ARM64 DMG was cross-built on an Intel Mac. We mounted it and verified the ad hoc signature and the architecture of both the app and its resource monitor. GitHub had no ARM64 runner available, so a native launch on Apple Silicon remains untested.
+
 **Upgrading from v0.1.0**　Finish your tasks, quit the app and back up your data first. The first release has no in-app updater, so download this ZIP manually once. Extract it into a new folder and launch the new executable. Your settings, threads and project notes carry over. Keep the previous folder until you have checked the new version.
 
 Windows builds are unsigned. macOS builds are ad hoc signed without Developer ID or Apple notarization. Your system may block them. Check the source and matching SHA-256 before running. Stop if the checksum differs. GitHub's Source code archives are for developers.

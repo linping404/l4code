@@ -12,6 +12,8 @@ L4 Code 是一款多项目 AI 编程工作台。你可以在侧栏跟进多个�
 | Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage.sha256) | 添加执行权限后运行，保留原文件以便回退 |
 | Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb.sha256) | 在 Ubuntu 24.04 上用系统安装器打开 |
 
+**Apple Silicon 验证范围**　ARM64 DMG 在 Intel Mac 上交叉构建，已挂载并核验临时签名、主程序和资源监控程序架构。GitHub 未能分配 ARM64 运行器，尚未在 Apple Silicon 上实测启动。
+
 **从 v0.1.0 升级**　请先结束任务、退出程序并备份资料目录。旧版没有应用内更新入口，需要手动下载一次。把 ZIP 解压到新文件夹，从中打开新版即可沿用原有设置、会话和项目便签。保留旧目录，确认新版正常后再清理。
 
 Windows 版未签名。macOS 版仅使用临时签名，未经 Developer ID 签名或 Apple 公证，系统可能阻止打开。请核对来源与对应的 SHA-256，校验不一致时请勿运行。GitHub 的 Source code 压缩包仅供构建使用。
@@ -53,6 +55,8 @@ L4 Code is a desktop workspace for coding with AI across multiple projects. Foll
 | macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg.sha256) | Use the x64 image and drag L4 Code to Applications |
 | Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage.sha256) | Make the file executable and launch it. Keep the old file for rollback |
 | Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |
+
+**Apple Silicon testing**　The ARM64 DMG was cross-built on an Intel Mac. We mounted it and verified the ad hoc signature and the architecture of both the app and its resource monitor. GitHub had no ARM64 runner available, so a native launch on Apple Silicon remains untested.
 
 **Upgrading from v0.1.0**　Finish your tasks, quit the app and back up your data first. The first release has no in-app updater, so download this ZIP manually once. Extract it into a new folder and launch the new executable. Your settings, threads and project notes carry over. Keep the previous folder until you have checked the new version.
 
