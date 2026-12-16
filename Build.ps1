@@ -46,7 +46,10 @@ try {
     Invoke-BuildStep git @('-c','core.longpaths=true','-c','core.autocrlf=false','clone','--depth=1','--single-branch','--branch',$tag,'--no-local','--no-checkout','--',$Upstream,$source)
     Set-Location $source
     if ((git rev-parse HEAD) -ne $commit) { throw 'Upstream revision mismatch.' }
-    Invoke-BuildStep git @('sparse-checkout','set','--no-cone','/*','!/.repos/')
+    # Unix 上 PowerShell 转交给原生命令的根目录通配符可能被展开，直接按目录名检出。
+    $directories = @(git ls-tree -d --name-only HEAD | Where-Object { $_ -ne '.repos' })
+    if ($LASTEXITCODE -or 'apps' -notin $directories) { throw 'Invalid upstream tree.' }
+    Invoke-BuildStep git (@('sparse-checkout','set','--cone','--') + $directories)
     Invoke-BuildStep git @('-c','core.longpaths=true','-c','core.autocrlf=false','checkout','--detach',$commit)
     Remove-Item -LiteralPath "$source/apps/web/src/components/T3Wordmark.tsx"
     Copy-Item -Path (Join-Path $PSScriptRoot 'src/*') -Destination $source -Recurse -Force
