@@ -10,20 +10,6 @@ import { DIY_REPOSITORY, DIY_VERSION } from "@t3tools/shared/diyBranding";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import * as Schema from "effect/Schema";
 
-const latest = "https://api.github.com/repos/linping404/l4code/releases/latest";
-const release = Schema.Struct({
-  tag_name: Schema.String,
-  draft: Schema.Literal(false),
-  prerelease: Schema.Literal(false),
-  assets: Schema.Array(
-    Schema.Struct({
-      name: Schema.String,
-      size: Schema.Number,
-      digest: Schema.optional(Schema.NullOr(Schema.String)),
-    }),
-  ),
-});
-
 export function l4Target(platform: string, arch: string, deb: boolean) {
   if (platform === "win32" && arch === "x64")
     return { name: "windows-x64", format: "zip" } as const;
@@ -37,35 +23,30 @@ export function l4Target(platform: string, arch: string, deb: boolean) {
 }
 type Target = NonNullable<ReturnType<typeof l4Target>>;
 
-export function l4Offer(input: unknown, target: Target) {
-  const data = Schema.decodeUnknownSync(release)(input);
-  const version = /^v((?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2})$/.exec(data.tag_name)?.[1];
-  if (!version) throw new Error("Invalid release tag");
-  if (compareSemverVersions(version, DIY_VERSION) <= 0) return undefined;
-  const name = "L4-Code-" + version + "-" + target.name + "." + target.format;
-  const matches = data.assets.filter((asset) => asset.name === name);
-  const asset = matches[0];
-  if (
-    matches.length !== 1 ||
-    !asset ||
-    !Number.isSafeInteger(asset.size) ||
-    asset.size <= 0 ||
-    asset.size > 2 ** 31 ||
-    !asset.digest ||
-    !/^sha256:[a-f0-9]{64}$/.test(asset.digest)
-  ) {
-    throw new Error("Missing or invalid L4 Code package");
+const releases = DIY_REPOSITORY + "/releases/";
+const tagPrefix = releases + "tag/v";
+
+export function l4Version(location: string | null) {
+  if (!location?.startsWith(tagPrefix)) throw new Error("Invalid release location");
+  const version = location.slice(tagPrefix.length);
+  if (!/^(?:0|[1-9]\d{0,8})(?:\.(?:0|[1-9]\d{0,8})){2}$/.test(version)) {
+    throw new Error("Invalid stable version");
   }
-  return { name, version, size: asset.size, digest: asset.digest.slice(7) };
+  return compareSemverVersions(version, DIY_VERSION) > 0 ? version : undefined;
 }
-type Offer = NonNullable<ReturnType<typeof l4Offer>>;
+
+interface Offer {
+  name: string;
+  version: string;
+  size: number;
+  digest: string;
+}
 
 class IntegrityError extends Schema.TaggedError<IntegrityError>()("IntegrityError", {}) {}
 const isIntegrityError = Schema.is(IntegrityError);
 
-async function getPackage(offer: Offer, signal: AbortSignal) {
-  const url = DIY_REPOSITORY + "/releases/download/v" + offer.version + "/" + offer.name;
-  const options = { signal, redirect: "manual", credentials: "omit" } as const;
+async function fetchAsset(url: string, signal: AbortSignal, method = "GET") {
+  const options = { method, signal, redirect: "manual", credentials: "omit" } as const;
   const response = await fetch(url, options);
   if (response.status !== 302) return response;
   const location = new URL(response.headers.get("location") ?? "");
@@ -77,6 +58,43 @@ async function getPackage(offer: Offer, signal: AbortSignal) {
     throw new Error("Unexpected GitHub redirect");
   }
   return fetch(location, { ...options, redirect: "error" });
+}
+
+const packageUrl = (version: string, name: string) =>
+  releases + "download/v" + version + "/" + name;
+
+// latest 只用于确定正式标签。后续请求固定到该标签，避免发布切换时混用两个版本。
+async function checkRelease(target: Target, signal: AbortSignal): Promise<Offer | undefined> {
+  const response = await fetch(releases + "latest", {
+    credentials: "omit",
+    redirect: "manual",
+    cache: "no-store",
+    signal,
+  });
+  if (response.status !== 302) throw new Error("Release check failed");
+  const version = l4Version(response.headers.get("location"));
+  if (!version) return undefined;
+  const name = "L4-Code-" + version + "-" + target.name + "." + target.format;
+  const url = packageUrl(version, name);
+  const [head, checksum] = await Promise.all([
+    fetchAsset(url, signal, "HEAD"),
+    fetchAsset(url + ".sha256", signal),
+  ]);
+  const size = Number(head.headers.get("content-length"));
+  if (
+    head.status !== 200 ||
+    !Number.isSafeInteger(size) ||
+    size <= 0 ||
+    size > 2 ** 31 ||
+    checksum.status !== 200 ||
+    Number(checksum.headers.get("content-length")) > 256
+  ) {
+    throw new Error("Missing or invalid package");
+  }
+  const sum = (await checksum.text()).trim();
+  const digest = sum.slice(0, 64);
+  if (!/^[a-f0-9]{64}$/.test(digest) || sum !== digest + "  " + name) throw new IntegrityError();
+  return { name, version, size, digest };
 }
 
 export async function saveL4Package(
@@ -187,15 +205,10 @@ export function makeL4Updater(target: Target | undefined, host: Host) {
       extracted = undefined;
       controller = new AbortController();
       const signal = controller.signal;
-      void fetch(latest, {
-        credentials: "omit",
-        redirect: "error",
-        cache: "no-store",
-        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-      })
-        .then(async (response) => {
-          if (!response.ok) throw new Error("Release check failed");
-          offer = l4Offer(await response.json(), target);
+      void checkRelease(target, AbortSignal.any([signal, AbortSignal.timeout(25_000)]))
+        .then((result) => {
+          signal.throwIfAborted();
+          offer = result;
           change({
             status: offer ? "available" : "current",
             version: offer?.version ?? DIY_VERSION,
@@ -216,7 +229,7 @@ export function makeL4Updater(target: Target | undefined, host: Host) {
       controller = new AbortController();
       const cancel = controller.signal;
       const signal = AbortSignal.any([cancel, AbortSignal.timeout(30 * 60_000)]);
-      void getPackage(selected, signal)
+      void fetchAsset(packageUrl(selected.version, selected.name), signal)
         .then((response) =>
           saveL4Package(response, selected, host.downloads(), signal, (percent) => {
             if (percent !== state.percent) change({ percent });
