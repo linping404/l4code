@@ -1,0 +1,74 @@
+name: L4 Code release assets
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Desktop workflow run ID"
+        required: true
+        type: string
+      tag:
+        description: "Existing draft release tag (vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  assemble:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD: ${{ inputs.build }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Check source revision and draft
+        run: |
+          set -euo pipefail
+          [[ "$BUILD" =~ ^[0-9]+$ && "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
+          gh api "repos/$GH_REPO/actions/runs/$BUILD" > run.json
+          jq -e --arg repo "$GH_REPO" '.head_repository.full_name == $repo and .path == ".github/workflows/desktop.yml" and .event == "push"' run.json
+          sha="$(jq -r .head_sha run.json)"
+          gh api "repos/$GH_REPO/compare/$sha...$GITHUB_SHA" > diff.json
+          # 允许构建完成后补充截图和文字，构建输入必须一致。
+          jq -e '(.status == "ahead" or .status == "identical") and (.files | length < 300) and
+            all(.files[]; .status != "renamed" and (.filename | test("^(README(\\.en)?|PRIVACY|CHANGELOG)\\.md$|^screenshots/[^/]+\\.png$|^\\.github/workflows/assemble\\.yml$")))' diff.json
+          gh api "repos/$GH_REPO/actions/runs/$BUILD/jobs" > jobs.json
+      - name: Collect smoke-tested packages
+        run: |
+          set -euo pipefail
+          mkdir verified
+          collect() {
+            local job="$1" target="$2"
+            jq -e --arg job "$job" 'any(.jobs[]; .name == $job and .conclusion == "success")' jobs.json
+            if [[ ! -d "$job" ]]; then
+              gh run download "$BUILD" --name "packages-$job" --dir "$job"
+            fi
+            file="L4-Code-${TAG#v}-$target"
+            test -s "$job/$file"
+            digest="$(sha256sum "$job/$file" | cut -d' ' -f1)"
+            test "$(tr -d '\r' < "$job/$file.sha256")" = "$digest  $file"
+            cp "$job/$file" "$job/$file.sha256" verified/
+          }
+          collect windows-x64 windows-x64.zip
+          collect linux-x64 linux-x64.AppImage
+          collect linux-x64 linux-x64.deb
+          collect macos-x64 macos-x64.dmg
+          if jq -e 'any(.jobs[]; .name == "macos-arm64" and .conclusion == "success")' jobs.json; then
+            collect macos-arm64 macos-arm64.dmg
+          else
+            # Intel 任务也会构建并验证 ARM 包。保留同一任务的校验文件。
+            collect macos-x64 macos-arm64.dmg
+          fi
+          sha256sum verified/*
+      - name: Upload only to the existing draft
+        run: |
+          set -euo pipefail
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$TAG" verified/*
