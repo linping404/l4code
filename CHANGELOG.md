@@ -15,6 +15,8 @@
 
 **升级**　v0.2.0 可在「设置 → 关于」检查更新。v0.1.0 请手动下载。完成运行中的任务后退出旧版，Windows 用户请将 ZIP 完整解压到新目录。请核对下方安装包同名的 `.sha256` 文件。Windows 包未签名，macOS 包仅有临时签名，未经 Apple 公证。
 
+**Apple Silicon**　ARM64 DMG 在 Intel Mac 上交叉构建，已挂载并检查临时签名、主程序和资源监控程序的架构。尚未在 Apple Silicon 上实测启动和终端。
+
 **设置和数据**　升级保留原有选择。新安装默认开启 AI 会话主题和自动标题，可能额外消耗模型额度，可在「设置 → 会话」关闭。提示词增强仍默认手动触发。新配置沿用本机 Codex CLI 目录，共用登录状态。归档时，L4 Code 会尝试同步归档由它创建、且确认未在别处续聊的普通 Codex 会话。
 
 ## Recent and pinned threads now have separate lists
@@ -29,6 +31,8 @@ Sending a message puts the thread in Recents. Pin the ones you want to keep clos
 - The composer border prioritizes the remaining five-hour Codex quota. Hover over any edge or corner for details.
 
 **Updating**　From v0.2.0, check for updates in Settings → About. From v0.1.0, download manually. Finish active tasks and quit the old version first. On Windows, extract the entire ZIP to a new folder. Check the matching `.sha256` file below. The Windows package is unsigned. Mac builds are ad hoc signed and have not been notarized by Apple.
+
+**Apple Silicon**　The ARM64 DMG was cross-built on an Intel Mac. We mounted the image and verified the ad hoc signature and the architectures of the app and resource monitor. App launch and the terminal have not been tested on Apple Silicon.
 
 **Settings and data**　Upgrades preserve your choices. New installations enable AI topics and automatic titles by default. These can use additional quota and can be turned off in Settings → Threads. Prompt enhancement remains manual by default. New configurations share the local Codex CLI home and sign-in state. When you archive a thread, L4 Code also tries to archive its regular Codex session if it can confirm that it created the session and it has not continued elsewhere.
 
