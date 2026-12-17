@@ -1,3 +1,41 @@
+# v0.2.1
+
+[中文版](https://github.com/linping404/l4code/blob/v0.2.1/README.md) · [English guide](https://github.com/linping404/l4code/blob/v0.2.1/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.1/PRIVACY.md)
+
+## 最近会话和置顶分开了
+
+发送消息后，会话自动进入「最近会话」。想长期保留的会话可以手动置顶，原有图钉会保留。已读会话离开后默认保留 8 小时，时长可以在「设置 → L4 Code 增强」中调整。
+
+![最近会话、已置顶和项目分区](https://raw.githubusercontent.com/linping404/l4code/v0.2.1/screenshots/workspace-zh.png)
+
+- 在手动排序模式下，拖动项目标题就能调整顺序。
+- 悬停可预览上次回复和本轮进度，直接发送下一条消息。仅查看预览会保留完成标记，打开会话后才清除。
+- 交互图可以跟随对应段落显示。旧回复保留原有布局。
+- 输入框边框优先显示 Codex 5 小时余量。鼠标移到任意一条边或圆角即可查看详情。
+
+**升级**　v0.2.0 可在「设置 → 关于」检查更新。v0.1.0 请手动下载。完成运行中的任务后退出旧版，Windows 用户请将 ZIP 完整解压到新目录。请核对下方安装包同名的 `.sha256` 文件。Windows 包未签名，macOS 包仅有临时签名，未经 Apple 公证。
+
+**设置和数据**　升级保留原有选择。新安装默认开启 AI 会话主题和自动标题，可能额外消耗模型额度，可在「设置 → 会话」关闭。提示词增强仍默认手动触发。新配置沿用本机 Codex CLI 目录，共用登录状态。归档时，L4 Code 会尝试同步归档由它创建、且确认未在别处续聊的普通 Codex 会话。
+
+## Recent and pinned threads now have separate lists
+
+Sending a message puts the thread in Recents. Pin the ones you want to keep close. Existing pins stay in place. Read threads remain in Recents for eight hours after you leave them. Adjust this in Settings → L4 Code enhancements.
+
+![Separate sections for recent threads, pins and projects](https://raw.githubusercontent.com/linping404/l4code/v0.2.1/screenshots/workspace-en.png)
+
+- Drag project headings to reorder them in manual mode.
+- Hover to read the last reply, follow progress or send another message. Previewing a thread keeps its completion indicator until you open it.
+- Interactive figures can appear next to the paragraphs they illustrate. Earlier replies retain their layout.
+- The composer border prioritizes the remaining five-hour Codex quota. Hover over any edge or corner for details.
+
+**Updating**　From v0.2.0, check for updates in Settings → About. From v0.1.0, download manually. Finish active tasks and quit the old version first. On Windows, extract the entire ZIP to a new folder. Check the matching `.sha256` file below. The Windows package is unsigned. Mac builds are ad hoc signed and have not been notarized by Apple.
+
+**Settings and data**　Upgrades preserve your choices. New installations enable AI topics and automatic titles by default. These can use additional quota and can be turned off in Settings → Threads. Prompt enhancement remains manual by default. New configurations share the local Codex CLI home and sign-in state. When you archive a thread, L4 Code also tries to archive its regular Codex session if it can confirm that it created the session and it has not continued elsewhere.
+
+[完整变更 / Full changelog](https://github.com/linping404/l4code/compare/v0.2.0...v0.2.1)
+
+# v0.2.0
+
 [中文](#中文) · [English](#english) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.0/PRIVACY.md)
 
 ## 中文
