@@ -1687,12 +1687,8 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  threadTopicsEnabled: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(!IS_L4_PUBLIC_BUILD)),
-  ),
-  autoUpdateThreadTitle: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(!IS_L4_PUBLIC_BUILD)),
-  ),
+  threadTopicsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  autoUpdateThreadTitle: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   threadTopicModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),

@@ -1,6 +1,6 @@
 # L4 Code 隐私说明
 
-适用于 Windows x64、macOS (Apple Silicon / Intel) 和 Linux x64 的 v0.2.0。下方附英文说明。
+适用于 Windows x64、macOS（Apple Silicon 和 Intel）与 Linux x64。下方附英文说明。
 
 **本机资料**　会话、设置、日志和浏览器资料保存在独立目录。Windows 默认使用 `%USERPROFILE%\AppData\Local\L4 Code`，macOS 使用 `~/Library/Application Support/L4 Code`，Linux 使用 `$XDG_DATA_HOME/l4code`（默认 `~/.local/share/l4code`）。项目便签保存在本机。会话图片可能保留本地快照，默认保留 30 天，删除会话时提前清理。移除程序文件夹会保留这些资料。清除资料前请退出应用并确认已备份所需内容。首次配置时 Codex 和 Claude Code 使用独立目录，已有配置沿用原设置。各智能体工具可能另行保存登录信息、历史和缓存。
 
@@ -11,7 +11,7 @@
 **可选的 AI 请求**
 
 - 提示词增强默认为手动。点击双星后会把草稿正文及最多四条近期提示词发给增强模型。启用自动模式后，停笔即可触发，**即使你还没有发送草稿**。默认等待 3 秒，处理最多 4,000 个字符。草稿附件和引用原文不随增强请求发送。自动模式可能在编辑期间预先连接模型服务。
-- AI 话题整理和自动更新标题默认关闭。开启话题整理后，服务端会将话题列表与近期消息片段交给模型。打开自动标题更新后，话题变化时可能额外请求模型。可在会话设置中关闭这些功能。额外请求可能消耗额度。
+- AI 整理会话主题和自动更新标题默认开启（已发布的 v0.2.0 默认关闭）。开启话题整理后，服务端会将话题列表与近期消息片段交给模型。打开自动标题更新后，话题变化时可能额外请求模型。可在会话设置中关闭这些功能。额外请求可能消耗额度。
 
 **其他网络连接**　产品使用分析和中继追踪默认关闭。应用和智能体工具仍可能联网获取模型清单、提供方状态或版本信息。打开「关于」会向 GitHub 查询官方版版本。点击「检查更新」会向 GitHub 查询 L4 Code 正式版，确认下载后从 GitHub 获取对应安装包，校验在本机完成。不会向 GitHub 发送会话、草稿或项目内容。官方版后台更新提醒与 IP 检测默认关闭。手动查询或开启自动 IP 检测时，第三方检测服务可以看到发起请求的公网 IP。连接外部仓库、服务或远程环境时，相关服务会收到完成操作所需的请求。
 
@@ -19,7 +19,7 @@
 
 ## Privacy notice in English
 
-This notice covers the L4 Code v0.2.0 for Windows x64, macOS (Apple Silicon / Intel) and Linux x64.
+This notice covers L4 Code for Windows x64, macOS (Apple Silicon / Intel) and Linux x64.
 
 The default data directory is `%USERPROFILE%\AppData\Local\L4 Code` on Windows, `~/Library/Application Support/L4 Code` on macOS and `$XDG_DATA_HOME/l4code` (default `~/.local/share/l4code`) on Linux. It holds conversations, settings, logs and browser data. Project notes stay local. Local image snapshots may be retained for 30 days and removed earlier when you delete the thread. Removing the program folder leaves this data in place. Quit the app and back up anything you need before deleting data. Fresh configurations use separate Codex and Claude Code homes. Existing configurations retain their settings. Agent tools may store separate credentials, history and caches.
 
@@ -29,7 +29,7 @@ Your chosen provider processes agent requests. Depending on your actions and per
 
 Prompt enhancement starts in manual mode. Clicking the stars sends draft text and up to four recent prompts to the enhancement model. Automatic mode can connect early and **send drafts before you submit them**, by default after three seconds of inactivity, up to 4,000 characters. Draft attachments and the original contents of references stay out of this request.
 
-AI topics and automatic title updates are off by default. Topics send the topic list and recent excerpts for classification. When enabled, title reviews can make additional requests as the topic changes. You can turn these features off in thread settings. Extra requests may use your quota.
+AI conversation topics and automatic title updates are on by default. The published v0.2.0 release defaults both to off. Topics send the topic list and recent excerpts for classification. When enabled, title reviews can make additional requests as the topic changes. You can turn these features off in thread settings. Extra requests may use your quota.
 
 Product analytics and relay tracing are off by default. Model catalogs, provider status and version checks may still use the network. About checks GitHub for the upstream version. Choosing Check for updates queries GitHub for the latest L4 Code release. If you choose to download, GitHub serves the package and the app verifies it locally. These requests exclude threads, drafts and project contents. Background upstream notifications and IP reputation checks are off by default. Running an IP check exposes your public IP to the third-party service. External repositories, remote environments and integrations receive requests necessary for the actions you take.
 
