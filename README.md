@@ -8,6 +8,28 @@ L4 Code 是一款适合同时处理多个项目的 AI 编程工作台。你可�
 
 由 [linping404](https://github.com/linping404) 维护，基于 [T3 Code v0.1.16](https://github.com/pingdotgg/t3code/tree/v0.1.16) 的非官方增强版。与 T3 Tools, Inc. 无隶属关系，未经其背书，也不由其维护。
 
+## 让 Agent 帮你安装
+
+把下面任一段提示词复制给能操作你电脑的 Agent。它会按[安装指南](INSTALL.md)选择安装包并验证启动。系统可能需要你亲自确认首次打开。
+
+**中文**
+
+```text
+请按 https://raw.githubusercontent.com/linping404/l4code/main/INSTALL.md 在这台电脑上安装 L4 Code 最新正式版。
+从 linping404/l4code 的 GitHub Releases 选择适合本机的安装包，校验 SHA-256 后再安装。
+保留已有会话和设置，不要强制退出或绕过系统安全提示。需要我授权时请暂停并说明。
+完成后请启动应用，告诉我版本、安装位置和验证结果。
+```
+
+**English**
+
+```text
+Follow https://raw.githubusercontent.com/linping404/l4code/main/INSTALL.md to install the latest stable L4 Code release on this computer.
+Choose the matching package from linping404/l4code on GitHub Releases and verify its SHA-256 before installing.
+Keep existing threads and settings. Never force-quit the app or bypass security prompts. Pause if you need my approval.
+Launch the app and report the version, installation path and verification result.
+```
+
 ## 下载 L4 Code 0.2.0
 
 | 平台 | 下载与校验 | 安装方式 |

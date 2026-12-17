@@ -38,7 +38,7 @@ jobs:
           gh api "repos/$GH_REPO/compare/$sha...$GITHUB_SHA" > diff.json
           # 允许构建完成后补充截图和文字，构建输入必须一致。
           jq -e '(.status == "ahead" or .status == "identical") and (.files | length < 300) and
-            all(.files[]; .status != "renamed" and (.filename | test("^(README(\\.en)?|PRIVACY|CHANGELOG)\\.md$|^screenshots/[^/]+\\.png$|^\\.github/workflows/assemble\\.yml$")))' diff.json
+            all(.files[]; .status != "renamed" and (.filename | test("^(README(\\.en)?|INSTALL|PRIVACY|CHANGELOG)\\.md$|^screenshots/[^/]+\\.png$|^\\.github/workflows/assemble\\.yml$")))' diff.json
           gh api "repos/$GH_REPO/actions/runs/$BUILD/jobs" > jobs.json
       - name: Collect smoke-tested packages
         run: |
