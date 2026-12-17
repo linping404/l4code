@@ -2329,7 +2329,7 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
   hooks: Pick<
     CodexAdapterV2Options,
-    "onUsageLimits" | "resolveRuntime" | "compatibility" | "models"
+    "onUsageLimits" | "resolveRuntime" | "compatibility" | "models" | "archiveCodexThread"
   > = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
@@ -2406,6 +2406,7 @@ export interface CodexAdapterV2Options {
   };
   /** Omitting this reports a command the user stopped as one that finished by itself. */
   readonly watchCommandStops?: PortScanner.PortDiscovery["Service"]["watchAgentCommandStops"];
+  readonly archiveCodexThread?: ProviderAdapter.ProviderAdapterV2["Service"]["archiveCodexThread"];
 }
 
 export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
@@ -2437,6 +2438,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
   return ProviderAdapter.ProviderAdapterV2.of({
     instanceId: adapterOptions.instanceId,
     driver: CODEX_PROVIDER,
+    ...(adapterOptions.archiveCodexThread === undefined
+      ? {}
+      : { archiveCodexThread: adapterOptions.archiveCodexThread }),
     checksVersionAtHandshake: adapterOptions.compatibility !== undefined,
     getCapabilities: Effect.fn("CodexAdapterV2.getCapabilities")(function () {
       return Effect.succeed(CodexProviderCapabilitiesV2);
@@ -2516,6 +2520,26 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           ProviderAdapter.ProviderAdapterEventStreamError
         >();
         const initialized = yield* Ref.make(false);
+        let initializedCodexHome: string | undefined;
+        const codexCreationMetadata = (
+          threadId: ThreadId,
+          thread: { readonly id: string; readonly ephemeral: boolean },
+        ) =>
+          adapterOptions.archiveCodexThread !== undefined &&
+          initializedCodexHome &&
+          !thread.ephemeral &&
+          !IdAllocator.isDelegatedTaskThread(threadId)
+            ? {
+                nativeMetadata: {
+                  codexCreation: {
+                    home: initializedCodexHome,
+                    nativeId: thread.id,
+                    providerInstanceId: adapterOptions.instanceId,
+                    threadId,
+                  },
+                },
+              }
+            : {};
         // After a timeout the session is retiring; waiters must not re-send to the hung app-server.
         const initializeTimeout = yield* Ref.make<
           ProviderAdapter.ProviderAdapterEventStreamError | undefined
@@ -2531,13 +2555,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             const timedOut = yield* Ref.get(initializeTimeout);
             if (timedOut !== undefined) return yield* timedOut;
 
-            const userAgent = yield* client
+            const handshake = yield* client
               .request("initialize", {
                 clientInfo: buildCodexInitializeParams().clientInfo,
                 capabilities: CODEX_CLIENT_CAPABILITIES,
               })
               .pipe(
-                Effect.map((response) => response.userAgent),
                 Effect.catchTags({
                   // Interruption can leave Codex initialized before the local flag is set.
                   CodexAppServerRequestError: (error) =>
@@ -2563,7 +2586,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   },
                 }),
               );
-            const version = userAgent && /\/(\S+)/u.exec(userAgent)?.[1];
+            const version = handshake && /\/(\S+)/u.exec(handshake.userAgent)?.[1];
             const parsedVersion = version ? parseSemver(version) : null;
             if (parsedVersion)
               compactionKeepsAdditionalContext =
@@ -2582,6 +2605,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               });
             if (refused) return yield* refused;
             yield* client.notify("initialized", undefined);
+            initializedCodexHome = handshake?.codexHome;
             yield* Ref.set(initialized, true);
           }),
         );
@@ -9594,8 +9618,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 appThreadByNativeThread.set(response.thread.id, threadInput.threadId);
                 return reportStartupPhase();
               }),
-              Effect.map((response): OrchestrationV2ProviderThread =>
-                providerThreadFromCodexThread({
+              Effect.map((response): OrchestrationV2ProviderThread => ({
+                ...providerThreadFromCodexThread({
                   appThreadId: threadInput.threadId,
                   idAllocator,
                   ownerNodeId: null,
@@ -9603,7 +9627,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   providerInstanceId: adapterOptions.instanceId,
                   thread: response.thread,
                 }),
-              ),
+                ...codexCreationMetadata(threadInput.threadId, response.thread),
+              })),
               withAppServerDeadline("thread/start"),
               Effect.mapError(
                 (cause) =>
@@ -10994,20 +11019,25 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   ),
                 )).thread;
               }
-              return providerThreadFromCodexThread({
-                appThreadId: threadInput.targetThreadId,
-                idAllocator,
-                ownerNodeId: threadInput.ownerNodeId ?? null,
-                providerSessionId: input.providerSessionId,
-                providerInstanceId: adapterOptions.instanceId,
-                thread: forkedThread,
-                forkedFrom: {
-                  providerThreadId: threadInput.sourceProviderThread.id,
-                  ...(threadInput.providerTurnId === undefined
-                    ? {}
-                    : { providerTurnId: threadInput.providerTurnId }),
-                },
-              });
+              return {
+                ...providerThreadFromCodexThread({
+                  appThreadId: threadInput.targetThreadId,
+                  idAllocator,
+                  ownerNodeId: threadInput.ownerNodeId ?? null,
+                  providerSessionId: input.providerSessionId,
+                  providerInstanceId: adapterOptions.instanceId,
+                  thread: forkedThread,
+                  forkedFrom: {
+                    providerThreadId: threadInput.sourceProviderThread.id,
+                    ...(threadInput.providerTurnId === undefined
+                      ? {}
+                      : { providerTurnId: threadInput.providerTurnId }),
+                  },
+                }),
+                ...(threadInput.ownerNodeId == null && forkedThread.id !== threadId
+                  ? codexCreationMetadata(threadInput.targetThreadId, forkedThread)
+                  : {}),
+              };
             },
             (effect, threadInput) =>
               effect.pipe(

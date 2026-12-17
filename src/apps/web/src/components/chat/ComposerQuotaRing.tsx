@@ -22,21 +22,22 @@ export function ComposerQuotaRing(props: Omit<ThreadDetailsUsageInput, "contextW
     props.sources,
     now,
   );
-  if (limits.length === 0) return null;
+  const current = limits[0];
+  if (!current) return null;
   const showCredits =
     credits?.active &&
     limits.some(
       (row) => row.left === 0 && (row.key === "native:primary" || row.key === "native:secondary"),
     ) &&
     !limits.some((row) => row.left === 0 && !row.key.startsWith("native:"));
-  const left = Math.min(...limits.map((entry) => entry.left));
+  const { left, label } = current;
   return (
     <div
       data-composer-quota={showCredits ? "credits" : left}
       className={cn(
-        "pointer-events-none absolute inset-0 z-20 rounded-[inherit] ring-1 ring-current/80 shadow-md shadow-current/25 transition-shadow motion-reduce:transition-none",
+        "pointer-events-none absolute inset-0 z-20 rounded-[inherit]",
         showCredits
-          ? "text-diy"
+          ? "text-diy ring-1 ring-current/80 shadow-md shadow-current/25"
           : left <= 10
             ? "text-error"
             : left <= 20
@@ -44,17 +45,54 @@ export function ComposerQuotaRing(props: Omit<ThreadDetailsUsageInput, "contextW
               : "text-success",
       )}
     >
-      {!showCredits && <span className="sr-only">{gt`Lowest remaining limit: ${{ left }}%`}</span>}
+      {!showCredits && (
+        <>
+          <span className="sr-only">{gt`${{ label }}: ${{ left }}% left`}</span>
+          {left > 0 && (
+            <svg
+              aria-hidden="true"
+              className="absolute inset-0 size-full overflow-visible"
+              style={{ filter: "drop-shadow(0 1px 3px currentColor)" }}
+            >
+              {/* 从左上圆角沿上边顺时针留出已用部分，输入框增高时仍按周长计量。 */}
+              <rect
+                width="100%"
+                height="100%"
+                style={{ rx: "var(--radius-2xl)" }}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                pathLength="100"
+                strokeDasharray={`${left} 100`}
+                strokeDashoffset={left - 100}
+              />
+            </svg>
+          )}
+        </>
+      )}
       <Tooltip>
         <TooltipTrigger
           render={
-            showCredits ? (
-              <span className="pointer-events-auto absolute right-5 top-0 max-w-[calc(100%-2.5rem)] -translate-y-1/2 cursor-help truncate rounded-full bg-background px-2 text-2xs font-medium leading-4 tabular-nums">
-                {credits.label} {credits.summary}
-              </span>
-            ) : (
-              <span className="pointer-events-auto absolute inset-x-4 -top-0.5 h-1 cursor-help" />
-            )
+            <span className="pointer-events-none absolute inset-0 cursor-help">
+              {/* 只让圆角边线响应悬停，输入区和工具栏仍由原控件接收事件。 */}
+              <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible">
+                <rect
+                  width="100%"
+                  height="100%"
+                  style={{ rx: "var(--radius-2xl)" }}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth="8"
+                  pointerEvents="stroke"
+                />
+              </svg>
+              {showCredits && (
+                <span className="pointer-events-auto absolute right-5 top-0 max-w-[calc(100%-2.5rem)] -translate-y-1/2 truncate rounded-full bg-background px-2 text-2xs font-medium leading-4 tabular-nums">
+                  {credits.label} {credits.summary}
+                </span>
+              )}
+            </span>
           }
           aria-label={showCredits ? `${credits.label} ${credits.summary}` : gt`Usage limits`}
         />

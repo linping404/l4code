@@ -1138,16 +1138,20 @@ const make = Effect.gen(function* () {
         });
       }
     } else if (initializeDiy) {
-      // 公开包保留原有模型默认值。首次探测 CLI 前准备好目录，此后沿用提供方设置。
+      // Codex 由 CLI 解析 CODEX_HOME 与默认目录，Claude Code 仍使用应用专属目录。
       if (localDiy) settings = initialDiySettings();
-      const providerInstances = { ...settings.providerInstances };
-      for (const name of ["codex", "claudeAgent"]) {
-        const driver = ProviderDriverKind.make(name);
-        const homePath = pathService.join(stateDir, "providers", driver, "home");
-        yield* prepareDirectory(homePath);
-        providerInstances[defaultInstanceIdForDriver(driver)] = { driver, config: { homePath } };
-      }
-      settings = { ...settings, providerInstances };
+      const driver = ProviderDriverKind.make("claudeAgent");
+      const homePath = pathService.join(stateDir, "providers", driver, "home");
+      yield* prepareDirectory(homePath);
+      settings = {
+        ...settings,
+        threadTopicsEnabled: true,
+        autoUpdateThreadTitle: true,
+        providerInstances: {
+          ...settings.providerInstances,
+          [defaultInstanceIdForDriver(driver)]: { driver, config: { homePath } },
+        },
+      };
     }
     // Settings saved by a server that kept the mode in `compactIdleThreads` move
     // it to `idleCompaction`, so that switch goes to clients as a boolean. The

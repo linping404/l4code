@@ -1330,6 +1330,14 @@ export const OrchestrationV2PendingBackgroundTask = kindUnionWithFallback(
 export type OrchestrationV2PendingBackgroundTask = typeof OrchestrationV2PendingBackgroundTask.Type;
 
 export const OrchestrationV2ProviderThreadNativeMetadata = Schema.Struct({
+  codexCreation: Schema.optional(
+    Schema.Struct({
+      home: TrimmedNonEmptyString,
+      nativeId: TrimmedNonEmptyString,
+      providerInstanceId: ProviderInstanceId,
+      threadId: ThreadId,
+    }),
+  ),
   cursorStoreCwd: Schema.optional(TrimmedNonEmptyString),
   modelSelection: Schema.optional(ModelSelection),
   title: Schema.optional(Schema.NullOr(TrimmedNonEmptyString)),

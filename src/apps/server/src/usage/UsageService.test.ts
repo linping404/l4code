@@ -592,9 +592,30 @@ describe("UsageService", () => {
           0,
         );
         yield* removed.awaitPersisted;
+        const archivedDir = NodePath.join(home, "codex", "archived_sessions");
+        yield* Effect.promise(async () => {
+          await NodeFSP.mkdir(archivedDir);
+          await NodeFSP.rename(
+            NodePath.join(sessions, "plain.jsonl"),
+            NodePath.join(archivedDir, "plain.jsonl"),
+          );
+          await NodeFSP.writeFile(
+            NodePath.join(archivedDir, "archived.jsonl.zst"),
+            NodeZlib.zstdCompressSync(rollout("archived-session", 13)),
+          );
+        });
+        const afterArchive = yield* (yield* UsageService.make).readSummary(WINDOW);
+        assert.strictEqual(totalOutputTokens(afterArchive), 84);
       }).pipe(
         Effect.scoped,
-        Effect.provide(layerService({ prefix: "usage-compressed-codex", home, settings })),
+        Effect.provide(
+          layerService({
+            prefix: "usage-compressed-codex",
+            home,
+            settings,
+            environment: { L4CODE_PACKAGED: "1" },
+          }),
+        ),
       );
     }),
   );
@@ -2971,7 +2992,12 @@ describe("UsageService", () => {
           assert.notInclude(persistedText, cursorSecret);
           assert.notInclude(persistedText, mcpSecret);
           assert.notInclude(persistedText, "--no-mcp");
-          assert.include(persistedText, piSessionDir);
+          const snapshot = decodeUnknownJsonString(persistedText) as {
+            entries: Array<{ key: string }>;
+          };
+          assert.isTrue(
+            snapshot.entries.some(({ key }) => key.includes(encodeUnknownJsonString(piSessionDir))),
+          );
           assert.include(persistedText, "sha256:");
 
           // Restart serves provisional directly from usage-summary-cache-v1.json with refreshing: true.

@@ -116,6 +116,30 @@ function shown(
 }
 
 describe("resolveThreadDetailsLimits", () => {
+  it("prefers Codex five-hour quota until weekly exhaustion, even with reversed slots", () => {
+    const session = { ...limitsAt(10).windows[0]!, id: "secondary" };
+    const weekly = {
+      ...session,
+      id: "primary",
+      kind: "weekly" as const,
+      label: "Weekly",
+      windowDurationMins: 10080,
+      usedPercent: 95,
+    };
+    const current = (windows: ServerProviderUsageLimits["windows"]) =>
+      resolveComposerQuota(
+        instanceId,
+        "chosen",
+        [{ ...claudeInstance({ checkedAt, windows }), driver: codex }],
+        [],
+        now,
+      )[0];
+    expect(current([weekly, session])?.left).toBe(90);
+    expect(current([{ ...weekly, usedPercent: 100 }, session])?.label).toBe("Weekly");
+    expect(current([weekly, { ...session, usedPercent: 100 }])?.left).toBe(0);
+    expect(current([weekly, { ...session, resetsAt: checkedAt }])?.left).toBe(5);
+  });
+
   it("never colors another account or model with stale or unauthorized quota", () => {
     const scoped = {
       ...limitsAt(35),

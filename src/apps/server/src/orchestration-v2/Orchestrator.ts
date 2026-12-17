@@ -190,6 +190,11 @@ import {
   type GuestShareCommand,
 } from "./GuestShareDecider.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
+import {
+  codexArchiveBinding,
+  codexArchiveLastTurnId,
+  type CodexArchiveInput,
+} from "./CodexArchive.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
 import type { OrchestrationEffectRequestV2, PendingOrchestrationEffectV2 } from "./EffectOutbox.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -4517,6 +4522,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       payload: thread,
     });
     if (command.importedNativeThread !== undefined) {
+      const { codexCreation: _codexCreation, ...importedMetadata } =
+        command.importedNativeThread.metadata ?? {};
       const providerThreadId = nativeImportProviderThreadId(
         command.modelSelection.instanceId,
         command.importedNativeThread.ref,
@@ -4552,7 +4559,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           handoffIds: [],
           forkedFrom: null,
           contextUsage: null,
-          nativeMetadata: command.importedNativeThread.metadata ?? null,
+          nativeMetadata: command.importedNativeThread.metadata ? importedMetadata : null,
           createdAt: now,
           updatedAt: now,
         },
@@ -6343,12 +6350,32 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       ]);
     }
 
+    let codexArchive: CodexArchiveInput | undefined;
     if (command.type === "thread.archive") {
       const projection = yield* loadProjectionForCommand(
         command,
-        ["runs", "attempts", "nodes", "runtimeRequests", "subagents", "messages"],
+        [
+          "runs",
+          "attempts",
+          "nodes",
+          "runtimeRequests",
+          "subagents",
+          "messages",
+          "providerThreads",
+        ],
         { turnItemTypes: [], messageRoles: ["user"] },
       );
+      const binding = codexArchiveBinding(projection);
+      if (binding !== undefined) {
+        const { providerTurns } = yield* loadProjectionForCommand(command, ["providerTurns"], {
+          providerTurnThreadIds: [binding.providerThreadId],
+          latestProviderTurnOnly: true,
+        });
+        const lastTurnId = codexArchiveLastTurnId(binding, providerTurns[0]);
+        if (lastTurnId !== undefined) {
+          codexArchive = { ...binding, lastTurnId, archivedAt: DateTime.formatIso(now) };
+        }
+      }
       const emitEvent = emit(events, command);
       const activeRunIds = new Set(
         projection.runs
@@ -6565,6 +6592,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     }
 
     if (command.type === "thread.archive") {
+      const target = codexArchive;
       yield* Ref.update(effects, (existing) => [
         ...existing,
         {
@@ -6573,6 +6601,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           threadId: command.threadId,
           request: { type: "terminal.cleanup" },
         } satisfies PendingOrchestrationEffectV2,
+        ...(target === undefined
+          ? []
+          : [
+              {
+                id: `effect:${command.commandId}:codex-thread.archive`,
+                commandId: command.commandId,
+                threadId: command.threadId,
+                request: { type: "codex-thread.archive", target },
+              } satisfies PendingOrchestrationEffectV2,
+            ]),
       ]);
     }
   });
@@ -18031,6 +18069,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               "provider-turn.start",
               "provider-turn.restart",
               "provider-thread.rollback",
+              "codex-thread.archive",
             ],
             reason: "Thread deleted.",
           },
@@ -18082,6 +18121,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }
         }
         yield* dispatchThreadMutation(command, events, effects);
+        const reopenedThreadIds = [command.threadId];
         // Unarchive restores the side chats this parent's archive took, not ones archived before it.
         for (const threadId of cascadeIds) {
           const sideChatArchivedAt = (yield* findThread(threadId))?.archivedAt ?? null;
@@ -18109,6 +18149,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             events,
             effects,
           );
+          if (command.type === "thread.unarchive") reopenedThreadIds.push(threadId);
+        }
+        if (command.type === "thread.unarchive") {
+          cancelUnsettledEffects = {
+            threadIds: reopenedThreadIds,
+            effectTypes: ["codex-thread.archive"],
+            reason: "Thread reopened.",
+          };
         }
         break;
       }

@@ -39,7 +39,7 @@ Linux 升级时沿用原包格式。首次安装默认选 AppImage，用户要�
 - **macOS**　挂载 DMG，将 `L4 Code.app` 复制到 `~/Applications` 或用户指定的应用目录，卸载磁盘映像后从副本启动。已有同名应用时先确认替换范围并保留可回退的副本。
 - **Linux**　将 AppImage 放入用户可写的固定目录，使用 `chmod u+x 'FILE'` 添加执行权限后启动。DEB 使用系统软件安装器，按需由用户授权，再从应用菜单打开 L4 Code。
 
-v0.2.0 的 Windows 包未签名，macOS 包仅有临时签名，未经 Apple 公证。SHA-256 用于核对文件内容，无法证明发布者身份。遇到权限或安全提示时，说明原文并请用户在系统界面确认。不要关闭安全防护、移除隔离标记或索取密码。若系统报告恶意软件或文件损坏，立即停止。参阅 [Microsoft 说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)和 [Apple 说明](https://support.apple.com/zh-cn/102445)。
+v0.2.1 的 Windows 包未签名，macOS 包仅有临时签名，未经 Apple 公证。SHA-256 用于核对文件内容，无法证明发布者身份。遇到权限或安全提示时，说明原文并请用户在系统界面确认。不要关闭安全防护、移除隔离标记或索取密码。若系统报告恶意软件或文件损坏，立即停止。参阅 [Microsoft 说明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)和 [Apple 说明](https://support.apple.com/zh-cn/102445)。
 
 确认主窗口或首次引导页可见。能操作界面时，在「设置 → 关于」核对 **L4 Code 应用版本**，与 T3 Code 基础版本区分。报告版本、安装路径、校验和启动结果。若无法查看桌面或仍待用户确认，明确写出未验证的步骤。无需登录、读取私人会话或发送模型请求。
 
@@ -80,6 +80,6 @@ Keep the existing package format on Linux upgrades. For a new installation, use 
 - **macOS**　Mount the DMG and copy `L4 Code.app` to `~/Applications` or the user's chosen Applications folder. Eject the disk image and launch the copy. Before replacing an existing app, confirm what will be replaced and preserve a rollback copy.
 - **Linux**　Place the AppImage in a persistent user-writable folder, run `chmod u+x 'FILE'` and launch it. For DEB, use the system package installer, let the user authorize it if needed and launch L4 Code from the applications menu.
 
-The Windows v0.2.0 build is unsigned. The Mac build is ad hoc signed and lacks Apple notarization. SHA-256 verifies file contents but cannot establish publisher identity. If a permission or security prompt appears, quote it and let the user decide in the system UI. Never disable protections, remove quarantine attributes or request passwords. Stop on malware or damage warnings. See [Microsoft guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) and [Apple guidance](https://support.apple.com/en-us/102445).
+The Windows v0.2.1 build is unsigned. The Mac build is ad hoc signed and lacks Apple notarization. SHA-256 verifies file contents but cannot establish publisher identity. If a permission or security prompt appears, quote it and let the user decide in the system UI. Never disable protections, remove quarantine attributes or request passwords. Stop on malware or damage warnings. See [Microsoft guidance](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation) and [Apple guidance](https://support.apple.com/en-us/102445).
 
 Confirm that the main window or welcome screen appears. If you can interact with the UI, check the **L4 Code app version** under **Settings → About**. The T3 Code base version is separate. Report the version, installation path, checksum result and launch result. State what remains unverified if you cannot see the desktop or need user approval. No sign-in, private thread access or model request is needed.

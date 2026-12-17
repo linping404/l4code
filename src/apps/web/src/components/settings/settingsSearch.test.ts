@@ -52,6 +52,10 @@ describe("searchSettings", () => {
     expect(searchSettings("L4CODE")[0]?.id).toBe("diy-settings");
     expect(searchSettings("T3CODE++")[0]?.id).toBe("diy-settings");
     expect(searchSettings("DIY")[0]).toMatchObject({ id: "diy-settings", to: "/settings/diy" });
+    expect(searchSettings("recent thread read retention")[0]).toMatchObject({
+      id: "recent-thread-read-retention",
+      to: "/settings/diy",
+    });
     expect(settingsNavGroups(false, false).flatMap((group) => group.paths)).toContain(
       "/settings/diy",
     );

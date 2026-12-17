@@ -19,6 +19,7 @@ import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { HtmlRenderFrame } from "./HtmlRenderFrame";
+import { assistantBlocks, assistantProse } from "./inlineHtmlRenders";
 import { McpAppFrame } from "./McpAppFrame";
 import { readResponseSubagents, useAssistantMessageText } from "../../state/entities";
 import { MessageCopyButton } from "./MessageCopyButton";
@@ -58,7 +59,11 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
           onMouseMove={(event) => hoverReadAloudWord(readAloudId, event.nativeEvent)}
           onMouseLeave={() => clearReadAloudHover(readAloudId)}
           onClick={(event) => {
-            const reading = jumpReadAloudOnClick(readAloudId, text, event.nativeEvent);
+            const reading = jumpReadAloudOnClick(
+              readAloudId,
+              row.message.streaming ? text : assistantProse(row.message).text,
+              event.nativeEvent,
+            );
             if (reading)
               void reading.then(() => toastReadAloudError(readAloudId, gt`Could not read aloud`));
           }}
@@ -70,26 +75,42 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             request={ctx.citationRequest}
             listRef={ctx.listRef}
           >
-            <ChatMarkdown
-              text={messageText}
-              renderInsights
-              previewMarkdownFences
-              cwd={ctx.markdownCwd}
-              agentDirectories={() =>
-                ctx.threadRef && row.projectedItem
-                  ? agentWorkingDirectories(readThreadTurnItems(ctx.threadRef), row.projectedItem)
-                  : []
-              }
-              threadRef={ctx.threadRef ?? undefined}
-              isStreaming={Boolean(row.message.streaming)}
-              streamingId={row.message.id}
-              lineBreaks={shouldPreserveAssistantLineBreaks(messageText)}
-              skills={ctx.skills}
-              headingLevelOffset={MESSAGE_HEADING_LEVEL}
-              onUseArtifactTemplate={ctx.onUseArtifactTemplate}
-              onRunShellCommand={ctx.onRunShellCommand}
-              onImageExpand={ctx.onImageExpand}
-            />
+            {(row.inlineHtml
+              ? assistantBlocks(row.message, messageText, row.inlineHtml)
+              : [messageText]
+            ).map((block, index) =>
+              typeof block === "string" ? (
+                <ChatMarkdown
+                  // oxlint-disable-next-line react/no-array-index-key -- 流式正文只在末尾追加，图示按工具条目 ID 保留交互状态。
+                  key={`text-${index}`}
+                  text={block}
+                  renderInsights
+                  previewMarkdownFences
+                  cwd={ctx.markdownCwd}
+                  agentDirectories={() =>
+                    ctx.threadRef && row.projectedItem
+                      ? agentWorkingDirectories(
+                          readThreadTurnItems(ctx.threadRef),
+                          row.projectedItem,
+                        )
+                      : []
+                  }
+                  threadRef={ctx.threadRef ?? undefined}
+                  isStreaming={Boolean(row.message.streaming)}
+                  streamingId={row.message.id}
+                  lineBreaks={shouldPreserveAssistantLineBreaks(messageText)}
+                  skills={ctx.skills}
+                  headingLevelOffset={MESSAGE_HEADING_LEVEL}
+                  onUseArtifactTemplate={ctx.onUseArtifactTemplate}
+                  onRunShellCommand={ctx.onRunShellCommand}
+                  onImageExpand={ctx.onImageExpand}
+                />
+              ) : (
+                <div key={block.id} className="my-3 min-w-0">
+                  <HtmlRenderTimelineRow row={block} parentId={row.id} />
+                </div>
+              ),
+            )}
           </AssistantCitationSource>
         </div>
         {!row.showAssistantMeta &&
@@ -220,7 +241,7 @@ export function AssistantMetaTimelineRow({
 function AssistantMessageMeta({
   className,
   projectedItem,
-  message,
+  message: originalMessage,
   showCopyButton,
   copyStreaming,
 }: {
@@ -232,6 +253,7 @@ function AssistantMessageMeta({
 }) {
   const ctx = use(TimelineRowCtx);
   const m = useMessages();
+  const message = assistantProse(originalMessage);
 
   return (
     <div className={cn("flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5", className)}>
@@ -384,18 +406,21 @@ export function ProposedPlanTimelineRow({
 
 export function HtmlRenderTimelineRow({
   row,
+  parentId,
 }: {
   row: Extract<TimelineRow, { kind: "html-render" }>;
+  parentId?: string;
 }) {
   const ctx = use(TimelineRowCtx);
   const { onAppFullscreenChange } = ctx;
-  const onFullscreenChange = (fullscreen: boolean) => onAppFullscreenChange(row.id, fullscreen);
+  const onFullscreenChange = (fullscreen: boolean) =>
+    onAppFullscreenChange(parentId ?? row.id, fullscreen);
 
   if (ctx.renderHtmlRender) {
     return <div className="min-w-0 px-1">{ctx.renderHtmlRender(row)}</div>;
   }
   return (
-    <div className="html-preview-lane min-w-0 px-1">
+    <div className={parentId ? "min-w-0" : "html-preview-lane min-w-0 px-1"}>
       <HtmlRenderFrame
         key={row.htmlRender.attachmentId}
         environmentId={ctx.activeThreadEnvironmentId}

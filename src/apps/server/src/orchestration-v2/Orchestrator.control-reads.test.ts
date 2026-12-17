@@ -87,6 +87,173 @@ const makeTestLayer = (
   );
 const layerTest = makeTestLayer();
 
+it.effect.each(["manual", "auto", "approval", "imported"] as const)(
+  "only queues native Codex archive for owned, idle threads (%s)",
+  (scenario) =>
+    Effect.gen(function* () {
+      const orchestrator = yield* Orchestrator.OrchestratorV2;
+      const projections = yield* ProjectionStore.ProjectionStoreV2;
+      const outbox = yield* EffectOutbox.EffectOutboxV2;
+      const threadId = ThreadId.make("thread:codex-archive");
+      const commandId = CommandId.make("archive:codex-archive");
+      const now = yield* DateTime.now;
+      const ref = {
+        driver: adapter.driver,
+        nativeId: "native:codex-archive",
+        strength: "strong",
+      } as const;
+      const ownership = {
+        threadId,
+        providerInstanceId: instanceId,
+        nativeId: ref.nativeId,
+        home: "/codex",
+      };
+      const metadata = { title: "Native session", codexCreation: ownership };
+      const imported = scenario === "imported";
+      yield* orchestrator.dispatch({
+        type: "thread.create",
+        commandId: CommandId.make("create:codex-archive"),
+        threadId,
+        projectId: ProjectId.make("project:codex-archive"),
+        title: "Archive",
+        modelSelection,
+        runtimeMode: "full-access",
+        interactionMode: "default",
+        branch: null,
+        worktreePath: null,
+        createdBy: "user",
+        creationSource: "web",
+        ...(imported ? { importedNativeThread: { ref, metadata } } : {}),
+      });
+      const providerThreadId = imported
+        ? (yield* projections.getThreadRecords(threadId, ["providerThreads"])).providerThreads[0]!
+            .id
+        : ProviderThreadId.make("provider-thread:codex-archive");
+      if (imported) {
+        const { providerThreads } = yield* projections.getThreadRecords(threadId, [
+          "providerThreads",
+        ]);
+        assert.deepEqual(providerThreads[0]?.nativeMetadata, { title: metadata.title });
+      } else {
+        yield* projections.apply({
+          id: EventId.make("codex-archive:provider-thread"),
+          type: "provider-thread.updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            id: providerThreadId,
+            driver: adapter.driver,
+            providerInstanceId: instanceId,
+            providerSessionId: null,
+            appThreadId: threadId,
+            ownerNodeId: null,
+            nativeThreadRef: ref,
+            nativeConversationHeadRef: null,
+            status: "not_loaded",
+            firstRunOrdinal: 1,
+            lastRunOrdinal: 1,
+            handoffIds: [],
+            forkedFrom: null,
+            nativeMetadata: metadata,
+            createdAt: now,
+            updatedAt: now,
+          },
+        });
+      }
+      const providerTurnId = ProviderTurnId.make("provider-turn:codex-archive");
+      const nodeId = NodeId.make("node:codex-archive");
+      const lastTurnId = "native-turn:codex-archive";
+      yield* projections.apply({
+        id: EventId.make("codex-archive:provider-turn"),
+        type: "provider-turn.updated",
+        threadId,
+        occurredAt: now,
+        payload: {
+          id: providerTurnId,
+          providerThreadId,
+          nodeId,
+          runAttemptId: null,
+          nativeTurnRef: { ...ref, nativeId: lastTurnId },
+          ordinal: 1,
+          status: "completed",
+          startedAt: now,
+          completedAt: now,
+        },
+      });
+      if (scenario === "approval") {
+        yield* projections.apply({
+          id: EventId.make("codex-archive:approval"),
+          type: "runtime-request.updated",
+          threadId,
+          occurredAt: now,
+          payload: {
+            id: RuntimeRequestId.make("request:codex-archive"),
+            nodeId,
+            providerTurnId,
+            nativeRequestRef: null,
+            kind: "command",
+            status: "pending",
+            responseCapability: { type: "not_resumable", reason: "test" },
+            createdAt: now,
+            resolvedAt: null,
+          },
+        });
+      }
+      const archive = {
+        type: "thread.archive",
+        commandId,
+        threadId,
+        ...(scenario === "auto" ? { onlyIfAutoArchiveDue: true } : {}),
+      } as const;
+      if (scenario === "auto") {
+        const settleId = CommandId.make("settle:codex-archive");
+        yield* orchestrator.dispatch({ type: "thread.settle", commandId: settleId, threadId });
+        assert.deepEqual(yield* outbox.listByCommandId(settleId), []);
+        const earlyId = CommandId.make("early:codex-archive");
+        yield* orchestrator.dispatch({ ...archive, commandId: earlyId });
+        assert.deepEqual(yield* outbox.listByCommandId(earlyId), []);
+        yield* TestClock.adjust("7 days");
+      }
+      yield* orchestrator.dispatch(archive);
+      yield* orchestrator.dispatch(archive);
+      const { archivedAt } = yield* projections.getThread(threadId);
+      assert.isNotNull(archivedAt);
+      const rows = yield* outbox.listByCommandId(commandId);
+      const native = rows.filter(({ request }) => request.type === "codex-thread.archive");
+      if (scenario === "approval" || imported) {
+        assert.deepEqual(native, []);
+        return;
+      }
+      assert.deepEqual(
+        native.map(({ request }) => request),
+        [
+          {
+            type: "codex-thread.archive",
+            target: {
+              ...ownership,
+              providerThreadId,
+              lastTurnId,
+              archivedAt: DateTime.formatIso(archivedAt!),
+            },
+          },
+        ],
+      );
+      const cleanup = Option.getOrThrow(yield* outbox.claimNext({ workerId: "before-restart" }));
+      assert.equal(cleanup.request.type, "terminal.cleanup");
+      yield* outbox.succeed({ effectId: cleanup.id, workerId: "before-restart" });
+      const claimed = Option.getOrThrow(yield* outbox.claimNext({ workerId: "before-restart" }));
+      assert.equal(claimed.id, native[0]?.id);
+      assert.deepEqual(yield* outbox.reconcileAfterProcessLoss, { requeued: 1, cancelled: 0 });
+      assert.equal(Option.getOrThrow(yield* outbox.get(claimed.id)).status, "pending");
+      yield* orchestrator.dispatch({
+        type: "thread.unarchive",
+        commandId: CommandId.make("reopen:codex-archive"),
+        threadId,
+      });
+      assert.equal(Option.getOrThrow(yield* outbox.get(claimed.id)).status, "cancelled");
+    }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("自动归档按实际标记时间计时，并在恢复和重新激活后保护会话", () =>
   Effect.gen(function* () {
     const orchestrator = yield* Orchestrator.OrchestratorV2;

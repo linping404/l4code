@@ -441,7 +441,6 @@ export function useThreadActions() {
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringArchive = true;
     });
-    ThreadUndo.invalidate("send-pin", scopedThreadKey(threadRef));
     const action = ThreadUndo.begin("archive", scopedThreadKey(threadRef));
     const archiveResult = await archiveThreadMutation({
       environmentId: threadRef.environmentId,
@@ -717,7 +716,6 @@ export function useThreadActions() {
     const stopWatchingHistory = router.history.subscribe(({ action }) => {
       if (action.type !== "REPLACE") navigatedDuringDelete = true;
     });
-    ThreadUndo.invalidate("send-pin", scopedThreadKey(threadRef));
     const deleteResult = await deleteThreadMutation({
       environmentId: threadRef.environmentId,
       input: { threadId: threadRef.threadId },
@@ -920,7 +918,6 @@ export function useThreadActions() {
     }
     const thread = readThreadShell(target);
     const undoPlan = ThreadUndo.planThreadUndo("unpin", thread);
-    ThreadUndo.invalidate("send-pin", scopedThreadKey(target));
     const action = ThreadUndo.begin("pin", scopedThreadKey(target));
     const result = await unpinThreadMutation({
       environmentId: target.environmentId,
@@ -954,7 +951,6 @@ export function useThreadActions() {
     const nowIso = new Date().toISOString();
     const wokeAt = resolved ? threadWokeAt(resolved.thread, { now: nowIso }) : null;
     const undoPlan = ThreadUndo.planThreadUndo("settle", resolved?.thread);
-    ThreadUndo.invalidate("send-pin", scopedThreadKey(target));
     // An older unpin/snooze Undo would re-pin or re-snooze, and the server
     // treats either as a promotion that un-settles; settling supersedes them.
     ThreadUndo.invalidate("pin", scopedThreadKey(target));
@@ -1034,7 +1030,6 @@ export function useThreadActions() {
         ),
       );
     }
-    ThreadUndo.invalidate("send-pin", scopedThreadKey(target));
     ThreadUndo.invalidate("pin", scopedThreadKey(target));
     return reorderPinnedThreadMutation({
       environmentId: target.environmentId,
@@ -1099,7 +1094,6 @@ export function useThreadActions() {
         ),
       );
     }
-    ThreadUndo.invalidate("send-pin", scopedThreadKey(target));
     const action = ThreadUndo.begin("snooze", scopedThreadKey(target));
     const result = await snoozeThreadMutation({
       environmentId: target.environmentId,

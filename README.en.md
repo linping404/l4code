@@ -257,12 +257,12 @@ Launch the app and report the version, installation path and verification result
 完成后请启动应用，告诉我版本、安装位置和验证结果。
 ```
 
-## 4. Download L4 Code 0.2.0
+## 4. Download L4 Code 0.2.1
 
 | Platform | Download and verify | Installation |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip.sha256) | Extract the entire archive into a new folder and run `L4 Code.exe` |
-| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg.sha256) | Open the disk image and drag L4 Code to Applications |
-| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg.sha256) | Use the x64 image and drag L4 Code to Applications |
-| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage.sha256) | Make the file executable and launch it. Keep the old file for rollback |
-| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip.sha256) | Extract the entire archive into a new folder and run `L4 Code.exe` |
+| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg.sha256) | Open the disk image and drag L4 Code to Applications |
+| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg.sha256) | Use the x64 image and drag L4 Code to Applications |
+| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage.sha256) | Make the file executable and launch it. Keep the old file for rollback |
+| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |

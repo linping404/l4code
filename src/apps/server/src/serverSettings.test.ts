@@ -2,6 +2,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_SERVER_SETTINGS,
+  IS_L4_PUBLIC_BUILD,
   type ManagedPolicyDocument,
   ModelSelection,
   ProjectId,
@@ -117,7 +118,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   it.effect.each([
     { build: "local", env: { T3CODE_DESKTOP_APP_USER_MODEL_ID: DIY_APP_ID } },
     { build: "packaged", env: { L4CODE_PACKAGED: "1" } },
-  ])("isolates default CLI homes only on first L4 desktop setup ($build)", ({ env }) =>
+  ])("keeps the Codex CLI home and isolates Claude on first L4 desktop setup ($build)", ({ env }) =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
@@ -132,16 +133,23 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           ),
         ),
         Effect.provideService(ServerConfig.ServerConfig, { ...config, mode: "desktop" }),
-        Effect.provideService(HostProcess.Environment, env),
+        Effect.provideService(HostProcess.Environment, { ...env, CODEX_HOME: "/user/codex" }),
       );
       const first = yield* load;
       const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
-      for (const name of ["codex", "claudeAgent"]) {
-        const id = ProviderInstanceId.make(name);
-        const homePath = path.join(config.stateDir, "providers", name, "home");
-        assert.isTrue(yield* fs.exists(homePath));
-        assert.deepEqual(first.providerInstances[id]?.config, { homePath });
-        assert.deepEqual(saved.providerInstances[id]?.config, { homePath });
+      const homePath = path.join(config.stateDir, "providers", "claudeAgent", "home");
+      assert.isTrue(yield* fs.exists(homePath));
+      assert.isFalse(yield* fs.exists(path.join(config.stateDir, "providers", "codex", "home")));
+      for (const settings of [first, saved]) {
+        assert.isTrue(settings.threadTopicsEnabled);
+        assert.isTrue(settings.autoUpdateThreadTitle);
+        assert.deepEqual(
+          settings.providerInstances[ProviderInstanceId.make("claudeAgent")]?.config,
+          {
+            homePath,
+          },
+        );
+        assert.isUndefined(settings.providerInstances[ProviderInstanceId.make("codex")]?.config);
       }
 
       const existing = {
@@ -154,7 +162,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         config.settingsPath,
         JSON.stringify({ providerInstances: existing }),
       );
-      assert.deepEqual((yield* load).providerInstances, existing);
+      const upgraded = yield* load;
+      assert.deepEqual(upgraded.providerInstances, existing);
+      assert.equal(upgraded.threadTopicsEnabled, !IS_L4_PUBLIC_BUILD);
+      assert.equal(upgraded.autoUpdateThreadTitle, !IS_L4_PUBLIC_BUILD);
+      yield* fs.writeFileString(config.settingsPath, JSON.stringify({ threadTopicsEnabled: true }));
+      const reloaded = yield* load;
+      assert.isTrue(reloaded.threadTopicsEnabled);
+      assert.equal(reloaded.autoUpdateThreadTitle, !IS_L4_PUBLIC_BUILD);
     }).pipe(
       Effect.provide(
         SqlitePersistence.layerMemory.pipe(

@@ -7,33 +7,22 @@ import { threadCanSteer } from "@t3tools/client-runtime/state/thread-workflows";
 import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
 import { T, useGT } from "gt-react";
 import { ArrowUpIcon, ArrowUpRightIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { create } from "zustand";
 
 import { composerRequiresModifier } from "../../composer-logic";
 import { useClientSettings } from "../../hooks/useSettings";
-import { useStableCallback } from "../../hooks/useStableCallback";
 import { useStartUserThreadTurn } from "../../hooks/useThreadPin";
-import { getDocumentActivity, subscribeDocumentActivity } from "../../lib/documentActivity";
-import { observeResize } from "../../lib/observeResize";
-import { useOwnerWindow } from "../../lib/ownerWindow";
 import { newMessageId } from "../../lib/utils";
 import { readThreadShell, useTimelineVisibleTurnItems } from "../../state/entities";
 import { useEnvironmentScope } from "../../state/session";
-import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
-import { useAtomCommand } from "../../state/use-atom-command";
+import { environmentThreadDetails } from "../../state/threads";
 import { textDirection } from "../../textDirection";
-import { useUiStateStore } from "../../uiStateStore";
 import { Button, InlineButton } from "../ui/button";
-import {
-  lastVisibleProgress,
-  latestCompletedReply,
-  previewReadTarget,
-  previewVisitTime,
-} from "./threadReplyPreview";
+import { useRecentPreviewKey } from "./useRecentThreads";
+import { lastVisibleProgress, latestCompletedReply } from "./threadReplyPreview";
 
 const ChatMarkdown = lazy(() => import("../ChatMarkdown"));
-const READ_DELAY_MS = 2_000;
 
 type ReplyDraft = { text: string; status: "editing" | "sending" | "failed" };
 
@@ -162,96 +151,6 @@ function canReply(thread: EnvironmentThreadShell) {
   );
 }
 
-function visibleToUser(node: HTMLElement, view: Window) {
-  const activity = getDocumentActivity(view);
-  if (!activity.visible || !activity.focused || !node.isConnected || node.clientHeight === 0) {
-    return false;
-  }
-  // 关闭动画期间浮层尚未卸载，不能继续累计阅读时间。
-  const popup = node.closest('[data-slot="tooltip-popup"]');
-  if (popup && !popup.hasAttribute("data-open")) return false;
-  const bounds = node.getBoundingClientRect();
-  return (
-    bounds.top >= 0 &&
-    bounds.bottom <= view.innerHeight + 1 &&
-    bounds.left >= 0 &&
-    bounds.right <= view.innerWidth + 1
-  );
-}
-
-function ReplyBody(props: {
-  threadRef: ScopedThreadRef;
-  text: string;
-  cwd: string | undefined;
-  onRead: (() => void) | null;
-}) {
-  const view = useOwnerWindow();
-  const viewport = useRef<HTMLDivElement>(null);
-  const { onRead } = props;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 仅在已渲染的完整短回复连续可见时推进阅读水位
-  useEffect(() => {
-    const node = viewport.current;
-    if (!node || !onRead) return;
-    let timer: number | undefined;
-    const fullyVisible = () =>
-      visibleToUser(node, view) &&
-      node.scrollHeight <= node.clientHeight + 1 &&
-      node.scrollWidth <= node.clientWidth + 1 &&
-      // 宽表格、代码块可能有自己的横向滚动区，此时只由用户手动确认已读。
-      Array.from(node.querySelectorAll("pre, table")).every(
-        (block) => block.scrollWidth <= Math.min(block.clientWidth, node.clientWidth) + 1,
-      ) &&
-      Array.from(node.querySelectorAll("img")).every(
-        (image) => image.complete && image.naturalWidth > 0,
-      );
-    const restart = () => {
-      view.clearTimeout(timer);
-      if (!fullyVisible()) return;
-      timer = view.setTimeout(() => {
-        if (fullyVisible()) onRead();
-      }, READ_DELAY_MS);
-    };
-    const stopObserving = observeResize(
-      node.firstElementChild ? [node, node.firstElementChild] : node,
-      restart,
-    );
-    node.addEventListener("load", restart, true);
-    const release = subscribeDocumentActivity(restart, view);
-    restart();
-    return () => {
-      stopObserving();
-      node.removeEventListener("load", restart, true);
-      release();
-      view.clearTimeout(timer);
-    };
-  }, [view, onRead]);
-  return (
-    <div
-      ref={viewport}
-      data-sidebar-reply=""
-      className="min-h-0 overflow-auto overscroll-contain pe-1 select-text"
-      onScroll={(event) => {
-        const node = event.currentTarget;
-        if (
-          onRead &&
-          node.scrollTop > 0 &&
-          node.scrollTop + node.clientHeight >= node.scrollHeight - 1 &&
-          visibleToUser(node, view)
-        )
-          onRead();
-      }}
-    >
-      <ChatMarkdown
-        text={props.text}
-        cwd={props.cwd}
-        environmentId={props.threadRef.environmentId}
-        threadRef={props.threadRef}
-        parseRawHtml={false}
-      />
-    </div>
-  );
-}
-
 /** 由共享悬浮卡按需挂载。预览不切换路由，也不会触发主会话的打开、聚焦或滚动逻辑。 */
 export function SidebarReplyPreview(props: {
   thread: EnvironmentThreadShell;
@@ -265,8 +164,13 @@ export function SidebarReplyPreview(props: {
   const gt = useGT();
   const ref = scopeThreadRef(thread.environmentId, thread.id);
   const key = scopedThreadKey(ref);
-  const [opened] = useState(() => previewReadTarget(thread));
-  const [readState, setReadState] = useState<"ready" | "saving" | "saved" | "error">("ready");
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 浮层挂载期间保护正在阅读或回复的会话，移开后才开始保留计时。
+  useEffect(() => {
+    useRecentPreviewKey.setState(key);
+    return () => {
+      if (useRecentPreviewKey.getState() === key) useRecentPreviewKey.setState(null);
+    };
+  }, [key]);
   const rows = useTimelineVisibleTurnItems(ref);
   const activeRunId = thread.runtime?.activeRunId;
   const canSteer = useAtomValue(
@@ -288,8 +192,6 @@ export function SidebarReplyPreview(props: {
   );
   const status = useAtomValue(environmentThreadDetails.statusAtom(ref));
   const error = useAtomValue(environmentThreadDetails.errorAtom(ref));
-  const localVisit = useUiStateStore((state) => state.threadLastVisitedAtById[key]);
-  const visit = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const reply = runs ? latestCompletedReply(thread.id, rows, runs) : null;
   const progress = props.activity
     ? lastVisibleProgress(
@@ -300,24 +202,6 @@ export function SidebarReplyPreview(props: {
     : null;
   const live = status === "live" && error === null;
   const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
-  const canRead = live && previewVisitTime(opened, reply, thread, localVisit) !== null;
-  const markRead = useStableCallback(() => {
-    if (!canRead || readState === "saving" || readState === "saved") return;
-    const current = readThreadShell(ref);
-    const local = useUiStateStore.getState();
-    const visitedAt = previewVisitTime(opened, reply, current, local.threadLastVisitedAtById[key]);
-    if (!current || !visitedAt) return;
-    if (current.lastVisitedAt === undefined) {
-      local.markThreadVisited(key, visitedAt);
-      setReadState("saved");
-      return;
-    }
-    setReadState("saving");
-    void visit({
-      environmentId: ref.environmentId,
-      input: { threadId: ref.threadId, visitedAt },
-    }).then((result) => setReadState(result._tag === "Success" ? "saved" : "error"));
-  });
   const loading = (
     <span className="text-muted-foreground">
       <T>Loading reply…</T>
@@ -335,37 +219,27 @@ export function SidebarReplyPreview(props: {
         </InlineButton>
       </div>
       {props.children}
-      {props.activity}
-      {progress ? (
-        <span className="line-clamp-2 shrink-0 text-muted-foreground">{progress}</span>
-      ) : null}
       {reply ? (
         <>
-          <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/60 pt-2 text-muted-foreground">
-            <span>
-              {props.activity || reply.runId !== thread.latestRun?.runId
-                ? gt`Previous reply`
-                : gt`Latest reply`}
-            </span>
-            {canRead && readState !== "saved" ? (
-              <InlineButton
-                tone="muted"
-                disabled={readState === "saving"}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={markRead}
-              >
-                {readState === "error" ? gt`Retry marking as read` : gt`Mark as read`}
-              </InlineButton>
-            ) : null}
+          <div className="shrink-0 border-t border-border/60 pt-2 text-muted-foreground">
+            {props.activity || reply.runId !== thread.latestRun?.runId
+              ? gt`Previous reply`
+              : gt`Latest reply`}
           </div>
           <Suspense fallback={loading}>
-            <ReplyBody
+            <div
               key={reply.id}
-              threadRef={ref}
-              text={reply.text}
-              cwd={props.cwd}
-              onRead={canRead && readState === "ready" ? markRead : null}
-            />
+              data-sidebar-reply=""
+              className="min-h-0 overflow-auto overscroll-contain pe-1 select-text"
+            >
+              <ChatMarkdown
+                text={reply.text}
+                cwd={props.cwd}
+                environmentId={ref.environmentId}
+                threadRef={ref}
+                parseRawHtml={false}
+              />
+            </div>
           </Suspense>
         </>
       ) : error !== null || status === "deleted" ? (
@@ -379,6 +253,11 @@ export function SidebarReplyPreview(props: {
       ) : (
         loading
       )}
+      {reply && props.activity ? <div className="shrink-0 border-t border-border/60" /> : null}
+      {props.activity}
+      {progress ? (
+        <span className="line-clamp-2 shrink-0 text-muted-foreground">{progress}</span>
+      ) : null}
       {live && canOperate && canReply(thread) ? (
         <QuickReply threadRef={ref} running={Boolean(props.activity)} canSteer={canSteer} />
       ) : null}

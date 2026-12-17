@@ -491,12 +491,12 @@ export function resolveSidebarSweepKeys(
 export function sidebarThreadKeyAtY(
   list: HTMLElement,
   y: number,
-  section: SidebarSection,
+  section: SidebarSection | "recent",
 ): string | null {
   const viewport = list.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
   const pinned =
-    section === "pinned"
-      ? list.querySelector('[data-testid="sidebar-pinned-list"]')?.getBoundingClientRect()
+    section === "pinned" || section === "recent"
+      ? list.querySelector(`[data-testid="sidebar-${section}-list"]`)?.getBoundingClientRect()
       : undefined;
   // 拖动「搞定」经过分隔条时，只能选到置顶区内最后一条可见会话。
   const top = Math.max(viewport?.top ?? -Infinity, pinned?.top ?? -Infinity);
@@ -830,6 +830,7 @@ type ScopedSidebarThread = ThreadSortInput & {
 
 type LogicalSidebarProject = SidebarProject & {
   projectKey: string;
+  isScratch?: boolean | undefined;
   memberProjectRefs: readonly {
     environmentId: string;
     projectId: string;
@@ -1199,11 +1200,12 @@ export function sidebarFolderExpansionKeys(group: {
 
 /**
  * Boring sidebar folders. Folders follow `groups` order and threads keep their
- * input order. A project with no threads gets a folder only when `keepEmpty` says so.
+ * input order. Only archived projects lose their folder when empty.
  * A thread whose project is in no group has no folder and is left out.
  */
 export function groupSidebarThreadsByProject<
   TGroup extends {
+    readonly archived: boolean;
     readonly memberProjectRefs: ReadonlyArray<{
       readonly environmentId: EnvironmentId;
       readonly projectId: string;
@@ -1213,7 +1215,6 @@ export function groupSidebarThreadsByProject<
 >(
   groups: readonly TGroup[],
   threads: readonly TThread[],
-  keepEmpty: (group: TGroup) => boolean,
 ): Array<{ group: TGroup; threads: TThread[] }> {
   const folders = groups.map((group) => ({ group, threads: [] as TThread[] }));
   const folderByProject = new Map<string, (typeof folders)[number]>();
@@ -1225,7 +1226,7 @@ export function groupSidebarThreadsByProject<
   for (const thread of threads) {
     folderByProject.get(`${thread.environmentId}:${thread.projectId}`)?.threads.push(thread);
   }
-  return folders.filter((folder) => folder.threads.length > 0 || keepEmpty(folder.group));
+  return folders.filter((folder) => folder.threads.length > 0 || !folder.group.archived);
 }
 
 export type SidebarV2TopStatusKind =
@@ -1494,6 +1495,13 @@ export function sortLogicalProjectsForSidebar<
   threads: readonly TThread[],
   sortOrder: SidebarProjectSortOrder,
 ): TProject[] {
+  if (sortOrder === "manual") {
+    // 「无项目」收在普通项目之后，不占用手动排序的位置。
+    return [
+      ...projects.filter((group) => !group.isScratch),
+      ...projects.filter((group) => group.isScratch),
+    ];
+  }
   const groupKeyByProjectRef = new Map(
     projects.flatMap((project) =>
       project.memberProjectRefs.map(

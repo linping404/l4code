@@ -3,7 +3,20 @@ import { IS_L4_PUBLIC_BUILD } from "@t3tools/contracts/settings";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  DEFAULT_RECENT_CONVERSATION_RETENTION_HOURS,
+  MAX_RECENT_CONVERSATION_RETENTION_HOURS,
+  MIN_RECENT_CONVERSATION_RETENTION_HOURS,
+  useRecentConversationRetentionHours,
+} from "../../hooks/useRecentConversationRetentionHours";
+import { NumberField, NumberFieldGroup, NumberFieldInput } from "../ui/number-field";
+import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
+import {
+  SettingResetButton,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 import {
   SETTINGS_NAV_LABELS,
   settingsForThisPlatform,
@@ -20,6 +33,8 @@ export function DiySettingsPanel() {
   const available = settingsForThisPlatform(useAvailableSettingsSearchItems());
   const { scope } = useSettingsScope();
   const machine = scope.environmentIds.length === 1 ? scope.environmentIds[0] : undefined;
+  const [retentionHours, setRetentionHours] = useRecentConversationRetentionHours();
+  const retentionSetting = setting("recent-thread-read-retention");
   // 使用原设置的定位信息和可用性判断，避免在索引里复制一套配置。
   const shortcuts: ReadonlyArray<{
     id: SettingsSearchItemId;
@@ -74,10 +89,6 @@ export function DiySettingsPanel() {
       gt`Project notes`,
       gt`Hover over the note icon beside a project to read the note. Move into the text to type. Notes are saved on this device.`,
     ],
-    [
-      gt`Automatic pinning`,
-      gt`Sending a message pins the thread. Unpin it without stopping the task.`,
-    ],
     [gt`Reply preview`, gt`Hover over a thread to read its last reply and mark it as read.`],
     [
       gt`Remaining quota`,
@@ -106,6 +117,40 @@ export function DiySettingsPanel() {
         <DiyIntroduction />
       </p>
       <SettingsSection id="diy-settings" title={gt`Customize`}>
+        <SettingsRow
+          {...retentionSetting}
+          devicePreference
+          description={gt`Keep read threads in Recent Threads for this many hours after you leave them.`}
+          resetAction={
+            retentionHours === DEFAULT_RECENT_CONVERSATION_RETENTION_HOURS ? null : (
+              <SettingResetButton
+                ariaLabel={gt`Reset recent thread read retention`}
+                onClick={() => setRetentionHours(DEFAULT_RECENT_CONVERSATION_RETENTION_HOURS)}
+              />
+            )
+          }
+          control={
+            <div className="w-24">
+              <NumberField
+                value={retentionHours}
+                min={MIN_RECENT_CONVERSATION_RETENTION_HOURS}
+                max={MAX_RECENT_CONVERSATION_RETENTION_HOURS}
+                format={{ maximumFractionDigits: 0 }}
+                size="sm"
+                onValueCommitted={(hours) => {
+                  if (hours !== null && hours !== retentionHours) setRetentionHours(hours);
+                }}
+              >
+                <NumberFieldGroup>
+                  <NumberFieldInput
+                    aria-label={retentionSetting.title}
+                    onKeyDown={commitNumberFieldOnEnter}
+                  />
+                </NumberFieldGroup>
+              </NumberField>
+            </div>
+          }
+        />
         {shortcuts.map(({ id, title, description }) => {
           if (IS_L4_PUBLIC_BUILD && id === "t3-connect") return null;
           const item = available.find((entry) => entry.id === id);

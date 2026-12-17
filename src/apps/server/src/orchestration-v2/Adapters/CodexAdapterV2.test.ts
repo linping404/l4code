@@ -1096,6 +1096,7 @@ describe("CodexAdapterV2 session initialize", () => {
     transcript: CodexReplay.CodexAppServerReplayTranscript,
     beforeEmitInbound?: CodexReplay.CodexAppServerReplayDriver["beforeEmitInbound"],
     compatibility?: CodexAdapterV2.CodexAdapterV2Options["compatibility"],
+    l4ArchiveEnabled?: boolean,
   ) =>
     Effect.gen(function* () {
       const driver = yield* CodexReplay.makeReplayDriver(
@@ -1108,6 +1109,7 @@ describe("CodexAdapterV2 session initialize", () => {
         settings: DEFAULT_CODEX_SETTINGS,
         environment: {},
         ...(compatibility === undefined ? {} : { compatibility }),
+        ...(l4ArchiveEnabled ? { archiveCodexThread: () => Effect.void } : {}),
         clientFactory: {
           open: (openInput) =>
             Layer.build(CodexReplay.layerReplayWithDriver(driver)).pipe(
@@ -1162,6 +1164,75 @@ describe("CodexAdapterV2 session initialize", () => {
 
   const replayPreamble = (nativeThreadId: string) =>
     codexReplayPreamble({ nativeThreadId, nativeTurnId: "unused", prompt: "unused" });
+
+  it.effect(
+    "marks new L4 sessions with their actual Codex home and preserves that evidence on resume",
+    () =>
+      Effect.gen(function* () {
+        const nativeId = "l4-created-native-thread";
+        const threadId = ThreadId.make("l4-app-thread");
+        const preamble = replayPreamble(nativeId).slice(0, 5);
+        const resumedThread = (
+          id: string,
+          requestId: number,
+        ): Array<CodexReplay.CodexAppServerReplayEntry> => [
+          {
+            type: "expect_outbound",
+            label: "thread/resume",
+            frame: {
+              id: requestId,
+              method: "thread/resume",
+              params: {
+                threadId: id,
+                excludeTurns: true,
+                config: {
+                  ...CodexAdapterV2.CODEX_THREAD_CONFIG,
+                  [T3_THREAD_ENV_KEY]: threadId,
+                },
+              },
+            },
+          },
+          {
+            type: "emit_inbound",
+            label: "thread/resume",
+            frame: {
+              id: requestId,
+              result: { thread: { id, updatedAt: 1782622450 } },
+            },
+          },
+        ];
+        const session = yield* openReplaySession(
+          makeCodexReplayTranscript({
+            scenario: "l4-creation-home",
+            entries: [
+              ...preamble,
+              ...resumedThread(nativeId, 3),
+              ...resumedThread("imported-native-thread", 4),
+            ],
+          }),
+          undefined,
+          undefined,
+          true,
+        );
+        const created = yield* session.ensureThread(threadId);
+        assert.deepEqual(created.nativeMetadata?.codexCreation, {
+          home: "/tmp/codex-home",
+          nativeId,
+          providerInstanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+          threadId,
+        });
+        const resumed = yield* session.runtime.resumeThread({ providerThread: created });
+        assert.deepEqual(resumed.nativeMetadata, created.nativeMetadata);
+        const resumedImport = yield* session.runtime.resumeThread({
+          providerThread: {
+            ...created,
+            nativeThreadRef: { ...created.nativeThreadRef!, nativeId: "imported-native-thread" },
+            nativeMetadata: null,
+          },
+        });
+        assert.isNull(resumedImport.nativeMetadata);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
 
   it.effect("sends one initialize when two threads start on a fresh session at once", () =>
     Effect.gen(function* () {

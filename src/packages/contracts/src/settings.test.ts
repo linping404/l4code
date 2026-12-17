@@ -12,6 +12,7 @@ import {
   ClientSettingsSchema,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
+  IS_L4_PUBLIC_BUILD,
   requiredScopesForProjectMutation,
   resolveIdleCompaction,
   resolveProjectProviderInstanceEnabled,
@@ -309,10 +310,10 @@ describe("requiredScopesForProjectMutation", () => {
 });
 
 describe("server model preferences", () => {
-  it("默认整理会话主题并更新标题，保留用户明确关闭的选项", () => {
+  it("沿用旧配置中省略的会话主题和标题开关，保留明确关闭的选项", () => {
     expect(decodeServerSettings({})).toMatchObject({
-      threadTopicsEnabled: true,
-      autoUpdateThreadTitle: true,
+      threadTopicsEnabled: !IS_L4_PUBLIC_BUILD,
+      autoUpdateThreadTitle: !IS_L4_PUBLIC_BUILD,
     });
     const disabled = { threadTopicsEnabled: false, autoUpdateThreadTitle: false };
     expect(

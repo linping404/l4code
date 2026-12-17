@@ -55,11 +55,7 @@ import {
   type ThreadFixtureOverrides,
 } from "../test-fixtures";
 import { createPinOrderReservations } from "../hooks/threadPinOrder";
-import {
-  latestCompletedReply,
-  previewReadTarget,
-  previewVisitTime,
-} from "./sidebar/threadReplyPreview";
+import { latestCompletedReply } from "./sidebar/threadReplyPreview";
 import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
@@ -81,7 +77,7 @@ describe("sidebar pin and reply preview", () => {
     expect(reserve(rows).orderKey).toBe(one.orderKey);
   });
 
-  it("shows the previous answer during new work and never acknowledges the new or blocked run", () => {
+  it("shows the previous completed answer while new work is in progress", () => {
     const { threadId, historyRunId, runId, time, visibleTurnItems } =
       makeStreamingTimelineFixture("half");
     const runs = [
@@ -90,26 +86,7 @@ describe("sidebar pin and reply preview", () => {
     ];
     const reply = latestCompletedReply(threadId, visibleTurnItems, runs);
     expect(reply?.text).toBe("Done");
-    const latestRun = { ...makeLatestRun(), runId: historyRunId, completedAt: time(4) };
-    const shell = makeThreadFixture({
-      id: threadId,
-      latestRun,
-      runtime: null,
-      lastVisitedAt: time(1),
-    });
-    const opened = previewReadTarget(shell);
-    expect(previewVisitTime(opened, reply, shell, undefined)).toBe(time(4));
-    for (const changed of [
-      { ...shell, latestRun: { ...latestRun, runId, completedAt: time(9) } },
-      { ...shell, latestRun: { ...latestRun, status: "failed" as const } },
-      { ...shell, hasPendingApprovals: true },
-      { ...shell, hasPendingUserInput: true },
-      { ...shell, lastVisitedAt: time(5) },
-    ]) {
-      expect(previewVisitTime(opened, reply, changed, undefined)).toBeNull();
-    }
-    expect(previewVisitTime(opened, null, shell, undefined)).toBeNull();
-    expect(previewVisitTime(null, reply, shell, undefined)).toBeNull();
+    expect(reply?.runId).toBe(historyRunId);
     const progressOnly = visibleTurnItems.map((row) =>
       row.item.type === "assistant_message"
         ? { ...row, item: { ...row.item, phase: "commentary" as const } }
@@ -1134,7 +1111,7 @@ describe("置顶区按最近主动发送时间排列", () => {
 });
 
 describe("groupSidebarThreadsByProject", () => {
-  it("puts each thread in its project's folder and drops empty projects unless kept", () => {
+  it("keeps new and settled projects visible and hides only empty archived projects", () => {
     const remoteEnvironmentId = EnvironmentId.make("environment-remote");
     const t3code = ProjectId.make("t3code");
     const t3codeRemote = ProjectId.make("t3code-remote");
@@ -1146,6 +1123,7 @@ describe("groupSidebarThreadsByProject", () => {
     });
     const groups = [
       {
+        archived: false,
         projectKey: "t3code",
         memberProjectRefs: [
           { environmentId: localEnvironmentId, projectId: t3code },
@@ -1153,10 +1131,12 @@ describe("groupSidebarThreadsByProject", () => {
         ],
       },
       {
+        archived: false,
         projectKey: "fleet",
         memberProjectRefs: [{ environmentId: localEnvironmentId, projectId: fleet }],
       },
       {
+        archived: true,
         projectKey: "notes",
         memberProjectRefs: [
           { environmentId: localEnvironmentId, projectId: ProjectId.make("notes") },
@@ -1169,23 +1149,24 @@ describe("groupSidebarThreadsByProject", () => {
       thread("orphan", localEnvironmentId, ProjectId.make("deleted")),
       thread("b", remoteEnvironmentId, t3codeRemote),
     ];
-    const summarize = (keepEmpty: (group: (typeof groups)[number]) => boolean) =>
-      groupSidebarThreadsByProject(groups, threads, keepEmpty).map((folder) => ({
+    const summarize = (active: typeof threads) =>
+      groupSidebarThreadsByProject(groups, active).map((folder) => ({
         projectKey: folder.group.projectKey,
         threads: folder.threads.map((entry) => entry.id),
       }));
 
-    expect(summarize(() => true)).toEqual([
-      { projectKey: "t3code", threads: ["a", "b"] },
-      { projectKey: "fleet", threads: [] },
-      { projectKey: "notes", threads: [] },
-    ]);
-    expect(summarize(() => false)).toEqual([{ projectKey: "t3code", threads: ["a", "b"] }]);
-    // A pinned project keeps its empty folder while other empty projects drop out.
-    expect(summarize((group) => group.projectKey === "fleet")).toEqual([
+    expect(summarize(threads)).toEqual([
       { projectKey: "t3code", threads: ["a", "b"] },
       { projectKey: "fleet", threads: [] },
     ]);
+    expect(summarize([])).toEqual([
+      { projectKey: "t3code", threads: [] },
+      { projectKey: "fleet", threads: [] },
+    ]);
+    expect(summarize([thread("c", localEnvironmentId, ProjectId.make("notes"))]).at(-1)).toEqual({
+      projectKey: "notes",
+      threads: ["c"],
+    });
   });
 });
 

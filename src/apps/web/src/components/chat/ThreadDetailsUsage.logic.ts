@@ -149,7 +149,17 @@ export function resolveComposerQuota(
       });
     }
   }
-  return values;
+  // 首行决定边框和读屏提示，其他窗口保留在悬浮详情中。
+  const planWindows = plan
+    ? windows.filter((window) => window.id === "primary" || window.id === "secondary")
+    : [];
+  const session = planWindows.find((window) => window.windowDurationMins === 300);
+  const weekly = planWindows.find((window) => window.kind === "weekly");
+  const preferSession =
+    session && weekly && values.some((row) => row.key === `native:${session.id}`);
+  const priority = (row: (typeof values)[number]) =>
+    preferSession && row.key === `native:${weekly.id}` && row.left > 0 ? Infinity : row.left;
+  return values.sort((a, b) => priority(a) - priority(b));
 }
 
 function hubPool(

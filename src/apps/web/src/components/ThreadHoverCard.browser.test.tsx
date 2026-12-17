@@ -37,11 +37,10 @@ it("lays a right-to-left thread title out right to left", async () => {
   await expect.element(screen.getByText(title)).toHaveAttribute("dir", "rtl");
 });
 
-it.each(["short", "long", "manual", "superseded", "dismissed", "reply"])(
-  "previews the targeted reply without opening its thread (%s)",
+it.each(["short", "long", "open", "reply", "running"])(
+  "keeps completed replies unread in the hover card (%s)",
   async (scenario) => {
-    const { threadId, historyRunId, runId, time, visibleTurnItems } =
-      makeStreamingTimelineFixture();
+    const { threadId, historyRunId, time, visibleTurnItems } = makeStreamingTimelineFixture();
     const thread = makeThreadFixture({
       id: threadId,
       runtime: null,
@@ -60,7 +59,7 @@ it.each(["short", "long", "manual", "superseded", "dismissed", "reply"])(
     const rows = visibleTurnItems
       .filter((row) => row.item.runId === historyRunId)
       .map((row) =>
-        (scenario === "long" || scenario === "manual") && row.item.type === "assistant_message"
+        scenario === "long" && row.item.type === "assistant_message"
           ? {
               ...row,
               item: { ...row.item, text: "Title\n\n" + "Long paragraph.\n\n".repeat(80) + "Done" },
@@ -107,7 +106,7 @@ it.each(["short", "long", "manual", "superseded", "dismissed", "reply"])(
       Atom.make(
         AsyncResult.success<AuthSessionState>({
           authenticated: true,
-          scopes: scenario === "reply" ? [AuthOrchestrationOperateScope] : [],
+          scopes: ["reply", "running"].includes(scenario) ? [AuthOrchestrationOperateScope] : [],
           auth: {
             policy: "loopback-browser",
             bootstrapMethods: ["one-time-token"],
@@ -130,7 +129,7 @@ it.each(["short", "long", "manual", "superseded", "dismissed", "reply"])(
               thread={thread}
               cwd={undefined}
               title="Review"
-              activity={null}
+              activity={scenario === "running" ? <div>Running command</div> : null}
               onOpen={onOpen}
             />
           }
@@ -145,6 +144,16 @@ it.each(["short", "long", "manual", "superseded", "dismissed", "reply"])(
     expect(node.clientHeight).toBeGreaterThan(0);
     expect(visit).not.toHaveBeenCalled();
     const reply = page.getByRole("textbox", { name: "Quick reply" });
+    if (scenario === "running") {
+      const activity = page.getByText("Running command", { exact: true }).element();
+      expect(activity.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        node.getBoundingClientRect().bottom,
+      );
+      expect(activity.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        reply.element().getBoundingClientRect().top,
+      );
+      return;
+    }
     if (scenario === "reply") {
       using start = vi
         .spyOn(threadEnvironment.startTurn, "run")
@@ -181,50 +190,32 @@ it.each(["short", "long", "manual", "superseded", "dismissed", "reply"])(
           message: expect.objectContaining({ text: "接着做\n第二行", role: "user" }),
         }),
       });
+      expect(visit).not.toHaveBeenCalled();
       expect(onOpen).not.toHaveBeenCalled();
       await expect.element(composer).toHaveValue("Original draft");
       return;
     }
     await expect.element(reply).not.toBeInTheDocument();
-    if (scenario === "manual") {
-      await userEvent.click(page.getByRole("button", { name: "Mark as read" }));
-    } else {
-      using _clock = fakeTimers();
-      // 图片加载完成后重新计时，保留完整阅读时间。
-      await act(() => {
-        node.dispatchEvent(new Event("load"));
-      });
-      await act(() => vi.advanceTimersByTimeAsync(1_999));
-      expect(visit).not.toHaveBeenCalled();
-      if (scenario === "superseded") {
-        // 水位先于 React 刷新到达，旧预览的闭包仍保留上一轮。
-        _shell.mockReturnValue(
-          Atom.make({
-            ...thread,
-            latestRun: { ...thread.latestRun!, runId, completedAt: time(9) },
-          }),
-        );
-      }
-      if (scenario === "dismissed") await screen.unmount();
-      await act(() => vi.advanceTimersByTimeAsync(1));
-      if (scenario === "long") {
-        expect(visit).not.toHaveBeenCalled();
-        expect(node.scrollHeight).toBeGreaterThan(node.clientHeight);
-        await act(() => {
-          node.scrollTop = node.scrollHeight;
-          node.dispatchEvent(new Event("scroll"));
-        });
-      }
-    }
-    expect(onOpen).not.toHaveBeenCalled();
-    if (scenario !== "dismissed") expect(document.activeElement).toBe(composer.element());
-    if (scenario === "superseded" || scenario === "dismissed") {
-      expect(visit).not.toHaveBeenCalled();
+    if (scenario === "open") {
+      await userEvent.click(page.getByRole("button", { name: "Open thread" }));
+      expect(onOpen).toHaveBeenCalledTimes(1);
       return;
     }
-    expect(visit).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      environmentId: thread.environmentId,
-      input: { threadId, visitedAt: time(4) },
+    using _clock = fakeTimers();
+    await act(() => {
+      node.dispatchEvent(new Event("load"));
     });
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    if (scenario === "long") {
+      expect(node.scrollHeight).toBeGreaterThan(node.clientHeight);
+      await act(() => {
+        node.scrollTop = node.scrollHeight;
+        node.dispatchEvent(new Event("scroll"));
+      });
+    }
+    expect(visit).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(composer.element());
+    expect(page.getByRole("button", { name: "Mark as read" }).query()).toBeNull();
   },
 );

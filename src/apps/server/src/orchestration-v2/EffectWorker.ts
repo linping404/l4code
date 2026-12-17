@@ -23,6 +23,7 @@ import * as RunFinalizationService from "./RunFinalizationService.ts";
 import * as ResourceCleanupService from "./ResourceCleanupService.ts";
 import { ViewedImageSnapshots } from "../assets/ViewedImageSnapshots.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
+import { codexArchiveBinding, codexArchiveLastTurnId } from "./CodexArchive.ts";
 import * as ProjectionMaintenance from "./ProjectionMaintenance.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as CheckpointRollbackService from "./CheckpointRollbackService.ts";
@@ -660,6 +661,48 @@ export const layerExecutor: Layer.Layer<
                   }),
               ),
             );
+          case "codex-thread.archive": {
+            const { target } = effect.request;
+            if (target.threadId !== effect.threadId) return Effect.void;
+            const stillCurrent = projectionStore
+              .getThreadRecords(
+                effect.threadId,
+                ["providerThreads", "providerTurns", "runs", "runtimeRequests", "subagents"],
+                {
+                  providerTurnThreadIds: [target.providerThreadId],
+                  latestProviderTurnOnly: true,
+                  runStatuses: ["queued", "preparing", "starting", "running", "waiting"],
+                  runtimeRequestStatuses: ["pending"],
+                },
+              )
+              .pipe(
+                Effect.map((projection) => {
+                  const binding = codexArchiveBinding(projection);
+                  return (
+                    projection.thread.archivedAt !== null &&
+                    DateTime.formatIso(projection.thread.archivedAt) === target.archivedAt &&
+                    binding?.providerThreadId === target.providerThreadId &&
+                    binding.providerInstanceId === target.providerInstanceId &&
+                    binding.nativeId === target.nativeId &&
+                    binding.home === target.home &&
+                    codexArchiveLastTurnId(binding, projection.providerTurns[0]) ===
+                      target.lastTurnId
+                  );
+                }),
+              );
+            return (
+              providerSessions.archiveCodexThread?.(target, stillCurrent) ?? Effect.void
+            ).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new OrchestrationEffectExecutionError({
+                    effectId: effect.id,
+                    effectType: effect.request.type,
+                    cause,
+                  }),
+              ),
+            );
+          }
           // Archive and delete queue this one per-thread teardown, so it also releases the
           // thread's device claims; the devices stay booted for other threads.
           case "terminal.cleanup":

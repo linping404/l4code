@@ -147,7 +147,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("automatic pin after sending", () => {
+describe("sending keeps the existing pin state", () => {
   const request = {
     environmentId: target.environmentId,
     input: {
@@ -164,23 +164,18 @@ describe("automatic pin after sending", () => {
     },
   } as const;
 
-  it("only pins an accepted first send, and never changes the position of an existing pin", async () => {
+  it("sends a new turn without changing existing or absent pins", async () => {
     const send = useStartUserThreadTurn();
     shellLoaded.current = false;
-    commands.startTurn.mockResolvedValueOnce({ _tag: "Failure" });
-    await send(request);
-    expect(commands.pin).not.toHaveBeenCalled();
-    await send(request);
+    expect(await send(request)).toMatchObject({ _tag: "Success" });
     shellLoaded.current = true;
     threadShell.pinnedAt = "2026-01-01T00:00:00.000Z";
-    await send(request);
-    expect(commands.pin).toHaveBeenCalledExactlyOnceWith({
-      environmentId: target.environmentId,
-      input: { threadId: target.threadId, orderKey: expect.any(String) },
-    });
+    expect(await send(request)).toMatchObject({ _tag: "Success" });
+    expect(commands.pin).not.toHaveBeenCalled();
+    expect(commands.unpin).not.toHaveBeenCalled();
   });
 
-  it("respects a manual unpin during send and pins again only after the next send", async () => {
+  it("keeps the thread unpinned after a manual unpin during send", async () => {
     const send = useStartUserThreadTurn();
     const pending = Promise.withResolvers<{ _tag: "Success"; value: undefined }>();
     commands.startTurn.mockReturnValueOnce(pending.promise);
@@ -192,7 +187,7 @@ describe("automatic pin after sending", () => {
     await sent;
     expect(commands.pin).not.toHaveBeenCalled();
     await send(request);
-    expect(commands.pin).toHaveBeenCalledOnce();
+    expect(commands.pin).not.toHaveBeenCalled();
   });
 });
 

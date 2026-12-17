@@ -266,7 +266,17 @@ try {
     fs.constants.COPYFILE_EXCL,
   );
   await checkApplication(work, env, false);
+  const settingsPath = path.join(data, "settings.json");
+  const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+  assert.equal(settings.threadTopicsEnabled, true);
+  assert.equal(settings.autoUpdateThreadTitle, true);
+  // 模拟 0.2.0 已开启主题、关闭自动标题的配置。旧版省略关闭的字段。
+  delete settings.autoUpdateThreadTitle;
+  fs.writeFileSync(settingsPath, JSON.stringify(settings));
   await checkApplication(work, env, true);
+  const restored = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+  assert.equal(restored.threadTopicsEnabled, true);
+  assert.equal(restored.autoUpdateThreadTitle ?? false, false);
   console.log(`${DIY_APP_NAME} ${DIY_VERSION}（${platform}/${process.arch}）已打开旧会话，并在重启后恢复项目便签。`);
 } finally {
   fs.rmSync(work, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });

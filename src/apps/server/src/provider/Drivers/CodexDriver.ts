@@ -80,6 +80,9 @@ import * as CodexManagedTokenBroker from "../CodexManagedTokenBroker.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { DIY_APP_ID } from "@t3tools/shared/diyBranding";
+import { archiveCodexIfUnchanged } from "../CodexL4Archive.ts";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 const decodeCodexSettings = Schema.decodeSync(CodexSettings);
 
 const DRIVER_KIND = ProviderDriverKind.make("codex");
@@ -204,8 +207,9 @@ export const CodexDriver: ProviderDriver<
     const installation = yield* CodexInstallation.CodexInstallation;
     const modelCatalog = yield* ModelCatalog.ModelCatalog;
     const currentCatalog = modelCatalog.current(DRIVER_KIND);
+    const hostEnv = yield* HostProcess.Environment;
     const processEnv = yield* withVendorCliInstallPath(
-      yield* mergeProviderInstanceEnvironment(environment, yield* HostProcess.Environment),
+      yield* mergeProviderInstanceEnvironment(environment, hostEnv),
     );
     const environmentHome = processEnv.CODEX_HOME;
     const homeConfig =
@@ -266,6 +270,40 @@ export const CodexDriver: ProviderDriver<
         Effect.map((capabilities) => withCodexNativeLatestVersion(capabilities, httpClient)),
       );
 
+    const serverConfig = yield* ServerConfig.ServerConfig;
+    const archiveCodexThread: NonNullable<
+      ProviderAdapter.ProviderAdapterV2["Service"]["archiveCodexThread"]
+    > = Effect.fn("CodexDriver.archiveCodexThread")(
+      function* (request, stillCurrent) {
+        const { client, initialize } = yield* withCodexAppServerClient({
+          binaryPath: effectiveConfig.binaryPath,
+          homePath: effectiveConfig.homePath,
+          launchArgs: resolveCodexLaunchArgs(effectiveConfig.launchArgs, processEnv),
+          cwd: serverConfig.cwd,
+          environment: processEnv,
+        });
+        yield* archiveCodexIfUnchanged(
+          client,
+          {
+            nativeId: request.nativeId,
+            actualHome: initialize.codexHome,
+            expectedHome: request.home,
+            sharedHome: homeLayout.sharedHomePath,
+            lastTurnId: request.lastTurnId,
+            archivedAt: request.archivedAt,
+          },
+          stillCurrent,
+        );
+      },
+      (effect) =>
+        effect.pipe(
+          Effect.scoped,
+          Effect.timeout("20 seconds"),
+          Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Effect.provideService(Path.Path, pathService),
+        ),
+    );
+
     const orchestrationAdapter = yield* createCodexAdapterV2(
       {
         instanceId,
@@ -281,6 +319,11 @@ export const CodexDriver: ProviderDriver<
           Effect.map((value) => value.models),
         ),
         compatibility: installation.compatibility,
+        ...(enabled &&
+        serverConfig.mode === "desktop" &&
+        (hostEnv.T3CODE_DESKTOP_APP_USER_MODEL_ID === DIY_APP_ID || hostEnv.L4CODE_PACKAGED === "1")
+          ? { archiveCodexThread }
+          : {}),
       },
     ).pipe(
       Effect.mapError(

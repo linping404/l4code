@@ -675,7 +675,7 @@ type SidebarThreadRowProps = {
   navigationParent?: string | undefined;
   rowId?: string;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
-  section?: SidebarSection | undefined;
+  section?: SidebarSection | "recent" | undefined;
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
   snoozeSupported: boolean;
@@ -724,7 +724,7 @@ type SidebarThreadRowProps = {
     threadRef: ScopedThreadRef,
     action: SidebarSweepAction,
     event: PointerEvent,
-    section: SidebarSection,
+    section: SidebarSection | "recent",
   ) => void;
   onUnsettle: (threadRef: ScopedThreadRef) => void;
   onSnooze: (threadRef: ScopedThreadRef, preset: Pick<SnoozePreset, "snoozedUntil">) => void;
@@ -1349,7 +1349,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   ) : null;
   const projectRow = variant === "folder" || variant === "folder-multiline";
   const pinAtEnd =
-    projectRow || props.section === "pinned" || (variant === "card" && props.isPinned);
+    projectRow ||
+    props.section === "recent" ||
+    props.section === "pinned" ||
+    (variant === "card" && props.isPinned);
   const showPin =
     props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
   const togglePin = props.isPinned ? onUnpin : props.onPin;
@@ -1483,7 +1486,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     />
   );
   const rowTime =
-    projectRow || props.section === "pinned"
+    projectRow || props.section === "pinned" || props.section === "recent"
       ? threadSendTimeMs(thread)
       : resolveThreadActivityTimestamp(thread);
   const activityTime = <RelativeTimeLabel timestamp={rowTime} />;
@@ -1532,7 +1535,10 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     <span className="inline-flex max-w-32 min-w-0 items-center gap-1 truncate text-info-foreground">
       <RunPhaseLabel
         thread={thread}
-        compact={!props.isPinned || variant === "folder" || variant === "folder-multiline"}
+        compact={
+          props.section !== "recent" &&
+          (!props.isPinned || variant === "folder" || variant === "folder-multiline")
+        }
         detailOpen={props.isRouteThread && !props.preview}
       />
     </span>

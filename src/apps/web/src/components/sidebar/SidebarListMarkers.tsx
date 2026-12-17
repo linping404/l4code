@@ -1,7 +1,9 @@
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ListXIcon } from "lucide-react";
+import { T } from "gt-react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { cn } from "~/lib/utils";
 import {
@@ -112,30 +114,42 @@ export function SidebarDragBoundary(props: {
 }
 
 export function SidebarClearPinsButton(props: {
+  recent?: boolean;
   label: string;
   disabled: boolean;
   onClear: () => Promise<void>;
 }) {
   const [pending, setPending] = useState(false);
   return (
-    <button
-      type="button"
-      data-sidebar-action-for="shelf:pinned"
-      disabled={pending || props.disabled}
-      onClick={() => {
-        setPending(true);
-        void props.onClear().finally(() => setPending(false));
-      }}
-      className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:pointer-events-none disabled:opacity-50"
+    <SharedTooltipTrigger
+      label={props.label}
+      render={
+        <button
+          type="button"
+          data-sidebar-action-for={props.recent ? "shelf:recent" : "shelf:pinned"}
+          aria-label={props.label}
+          disabled={pending || props.disabled}
+          onClick={() => {
+            setPending(true);
+            void props.onClear().finally(() => setPending(false));
+          }}
+          className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-xs text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70 disabled:pointer-events-none disabled:opacity-50"
+        />
+      }
     >
       <ListXIcon aria-hidden className="size-3" />
-      {props.label}
-    </button>
+      <T context="clear a sidebar thread section">Clear</T>
+    </SharedTooltipTrigger>
   );
 }
 
 export function SidebarSectionHeader(props: {
-  marker: "pinned-header" | "working-header" | "snoozed-header" | "settled-header";
+  marker:
+    | "recent-header"
+    | "pinned-header"
+    | "working-header"
+    | "snoozed-header"
+    | "settled-header";
   label: string;
   action?: ReactNode;
   /** A muted trailing count. */
@@ -146,15 +160,12 @@ export function SidebarSectionHeader(props: {
   toggle: { expanded: boolean; onToggle: () => void };
 }) {
   const shelf = props.marker.slice(0, -"-header".length);
-  return (
-    <SortableSidebarMarker
-      marker={props.marker}
-      data-testid={`sidebar-${props.marker}`}
-      className={cn("relative mx-0.5", props.action && "flex items-center", props.className)}
-    >
+  const className = cn("relative mx-0.5", props.action && "flex items-center", props.className);
+  const content = (
+    <>
       <CollapsibleSectionHeader
         size="sm"
-        variant={shelf === "pinned" ? "inline" : "default"}
+        variant={shelf === "pinned" || shelf === "recent" ? "inline" : "default"}
         data-sidebar-row={`shelf:${shelf}`}
         onClick={props.toggle.onToggle}
         expanded={props.toggle.expanded}
@@ -165,6 +176,19 @@ export function SidebarSectionHeader(props: {
         {props.label}
       </CollapsibleSectionHeader>
       {props.action}
+    </>
+  );
+  return props.marker === "recent-header" ? (
+    <li className={className} data-thread-selection-safe data-testid="sidebar-recent-header">
+      {content}
+    </li>
+  ) : (
+    <SortableSidebarMarker
+      marker={props.marker}
+      data-testid={`sidebar-${props.marker}`}
+      className={className}
+    >
+      {content}
     </SortableSidebarMarker>
   );
 }

@@ -1167,6 +1167,13 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "recent-thread-read-retention",
+    diy: true,
+    title: msg("Recent thread read retention (hours)"),
+    to: "/settings/diy",
+    searchTerms: [msg("Recent Threads"), "sidebar"],
+  },
+  {
     id: "app-version",
     title: msg("Version"),
     to: "/settings/about",

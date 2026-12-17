@@ -1015,6 +1015,14 @@ it("keeps the live globe on the right and the short estimate and quota on the cu
               windowDurationMins: 300,
               resetsAt: new Date(date + 90_000).toISOString(),
             },
+            {
+              id: "secondary",
+              kind: "weekly",
+              label: "Weekly",
+              usedPercent: 95,
+              windowDurationMins: 10080,
+              resetsAt: new Date(date + 86400000).toISOString(),
+            },
           ],
         },
       },
@@ -1047,9 +1055,35 @@ it("keeps the live globe on the right and the short estimate and quota on the cu
     ).not.toBeNull(),
   );
   expect(document.querySelectorAll("[data-composer-estimate]")).toHaveLength(1);
-  expect(
-    document.querySelector("[data-chat-composer-main-surface] [data-composer-quota]"),
-  ).toHaveAttribute("data-composer-quota", "68");
+  const quota = document.querySelector("[data-chat-composer-main-surface] [data-composer-quota]");
+  expect(quota).toHaveAttribute("data-composer-quota", "68");
+  expect(quota).toHaveClass("text-success");
+  const progress = quota!.querySelector("rect")!;
+  expect(getComputedStyle(quota!).boxShadow).toBe("none");
+  expect(parseFloat(getComputedStyle(progress).rx)).toBeGreaterThan(0);
+  const perimeter = progress.getTotalLength();
+  expect(progress.isPointInStroke(progress.getPointAtLength(perimeter * 0.31))).toBe(false);
+  expect(progress.isPointInStroke(progress.getPointAtLength(perimeter * 0.33))).toBe(true);
+  const { left, top, right, bottom, width, height } = quota!.getBoundingClientRect();
+  const midX = left + width / 2;
+  const midY = top + height / 2;
+  const trigger = quota!.querySelector('[data-slot="tooltip-trigger"]')!;
+  for (const [x, y] of [
+    [left, midY],
+    [right - 1, midY],
+    [midX, top],
+    [midX, bottom - 1],
+    [left + 5, top + 5],
+  ] as const) {
+    expect(trigger.contains(document.elementFromPoint(x, y))).toBe(true);
+  }
+  expect(trigger.contains(document.elementFromPoint(midX, midY))).toBe(false);
+  await userEvent.hover(trigger, { position: { x: 1, y: height / 2 } });
+  expect(trigger.matches(":hover")).toBe(true);
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain("68%"),
+  );
+  expect(document.querySelector('[data-slot="tooltip-popup"]')?.textContent).toContain("5%");
   const globe = document.querySelector("[data-task-globe]")!.getBoundingClientRect();
   expect(globe.width).toBeGreaterThan(20);
   expect(globe.right).toBeLessThan(

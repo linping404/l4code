@@ -95,7 +95,7 @@ const DEFAULT_DIFF_LAYOUT: DiffLayout = "stacked";
 
 export const SidebarProjectSortOrder = Schema.Literals(["updated_at", "created_at", "manual"]);
 export type SidebarProjectSortOrder = typeof SidebarProjectSortOrder.Type;
-export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "updated_at";
+export const DEFAULT_SIDEBAR_PROJECT_SORT_ORDER: SidebarProjectSortOrder = "manual";
 
 export const SidebarThreadSortOrder = Schema.Literals(["updated_at", "created_at"]);
 export type SidebarThreadSortOrder = typeof SidebarThreadSortOrder.Type;
@@ -1687,8 +1687,13 @@ export const ServerSettings = Schema.Struct({
     ),
   ),
   threadTitleInstructions: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-  threadTopicsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  autoUpdateThreadTitle: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  // 分发包 0.2.0 省略了关闭的选项。保留其解码规则，新安装由服务端显式开启。
+  threadTopicsEnabled: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(!IS_L4_PUBLIC_BUILD)),
+  ),
+  autoUpdateThreadTitle: Schema.Boolean.pipe(
+    Schema.withDecodingDefault(Effect.succeed(!IS_L4_PUBLIC_BUILD)),
+  ),
   threadTopicModelSelection: Schema.NullOr(ModelSelection).pipe(
     Schema.withDecodingDefault(Effect.succeed(null)),
   ),

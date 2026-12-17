@@ -1,23 +1,58 @@
 import * as Schema from "effect/Schema";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useResizeDrag } from "~/hooks/useResizeDrag";
 import { useViewportSize } from "~/hooks/useViewportSize";
 import { observeResize } from "~/lib/observeResize";
 
-const HEIGHT_KEY = "t3code:sidebar:pinned-height";
+const DEFAULT_VISIBLE_ROWS = 4;
 const Height = Schema.NullOr(Schema.Finite);
 const MIN_HEIGHT = 48;
 
-export function SidebarPinnedList(props: { label: string; sorting: boolean; children: ReactNode }) {
+export function SidebarPinnedList(props: {
+  label: string;
+  sorting: boolean;
+  recent?: boolean;
+  visibleThreadCount?: number;
+  children: readonly ReactNode[];
+}) {
   const id = useId();
+  const list = useRef<HTMLUListElement>(null);
   const viewport = useViewportSize();
   const max = Math.max(MIN_HEIGHT, Math.floor(viewport.height * 0.6));
-  const [savedHeight, saveHeight] = useLocalStorage(HEIGHT_KEY, null, Height);
+  const [savedHeight, saveHeight] = useLocalStorage(
+    props.recent ? "t3code:sidebar:recent-max-height" : "t3code:sidebar:pinned-max-height",
+    null,
+    Height,
+  );
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const [measuredHeight, setMeasuredHeight] = useState(MIN_HEIGHT);
   const clamp = (value: number) => Math.round(Math.min(max, Math.max(MIN_HEIGHT, value)));
-  const height = dragHeight ?? savedHeight;
+  const canResize =
+    !props.sorting && (props.visibleThreadCount ?? props.children.length) > DEFAULT_VISIBLE_ROWS;
+  const height = canResize ? (dragHeight ?? savedHeight) : null;
+  const auto = height === null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 会话标题换行和侧栏宽度都会改变前四行的实际总高度。
+  useLayoutEffect(() => {
+    const node = list.current;
+    if (!node || props.sorting) return;
+    const rows =
+      auto && canResize
+        ? props.children.slice(0, DEFAULT_VISIBLE_ROWS).map((_, i) => node.children[i]!)
+        : [];
+    const measure = () => {
+      if (rows.length) {
+        const total = rows.reduce((sum, row) => sum + row.getBoundingClientRect().height, 0);
+        // gap-px 在相邻两行之间各占 1px。
+        node.style.setProperty("--sidebar-preview-height", `${total + rows.length - 1}px`);
+      } else {
+        node.style.removeProperty("--sidebar-preview-height");
+      }
+      setMeasuredHeight(node.clientHeight);
+    };
+    measure();
+    return observeResize([node, ...rows], measure);
+  }, [auto, canResize, props.children, props.sorting]);
   const drag = useResizeDrag<HTMLDivElement>(() => ({
     edge: "bottom",
     width: measuredHeight,
@@ -40,10 +75,8 @@ export function SidebarPinnedList(props: { label: string; sorting: boolean; chil
         id={id}
         role="presentation"
         data-sidebar-pinned-viewport
-        data-testid="sidebar-pinned-list"
-        ref={(node) => {
-          if (node) return observeResize(node, () => setMeasuredHeight(node.clientHeight));
-        }}
+        data-testid={props.recent ? "sidebar-recent-list" : "sidebar-pinned-list"}
+        ref={list}
         className={
           props.sorting
             ? "flex flex-col gap-px"
@@ -53,14 +86,15 @@ export function SidebarPinnedList(props: { label: string; sorting: boolean; chil
           props.sorting
             ? undefined
             : {
-                height: height === null ? undefined : clamp(height),
-                maxHeight: height === null ? Math.min(248, max) : max,
+                maxHeight: auto
+                  ? `min(var(--sidebar-preview-height, ${max}px), ${max}px)`
+                  : clamp(height),
               }
         }
       >
         {props.children}
       </ul>
-      {!props.sorting && (
+      {canResize && (
         <div
           ref={drag.ref}
           role="separator"
@@ -83,7 +117,8 @@ export function SidebarPinnedList(props: { label: string; sorting: boolean; chil
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
             event.preventDefault();
             event.stopPropagation();
-            saveHeight(clamp(measuredHeight + (event.key === "ArrowDown" ? 16 : -16)));
+            const current = list.current?.clientHeight ?? measuredHeight;
+            saveHeight(clamp(current + (event.key === "ArrowDown" ? 16 : -16)));
           }}
         />
       )}

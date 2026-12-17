@@ -257,12 +257,12 @@ Keep existing threads and settings. Never force-quit the app or bypass security 
 Launch the app and report the version, installation path and verification result.
 ```
 
-## 四、下载 L4 Code 0.2.0
+## 四、下载 L4 Code 0.2.1
 
 | 平台 | 下载与校验 | 安装方式 |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-windows-x64.zip.sha256) | 完整解压到新目录，启动 `L4 Code.exe` |
-| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-arm64.dmg.sha256) | 打开磁盘映像，拖入「应用程序」 |
-| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-macos-x64.dmg.sha256) | 选择 x64 版本，拖入「应用程序」 |
-| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.AppImage.sha256) | 添加执行权限后运行，保留原文件以便回退 |
-| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.0/L4-Code-0.2.0-linux-x64.deb.sha256) | 在 Ubuntu 24.04 上用系统安装器打开 |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip.sha256) | 完整解压到新目录，启动 `L4 Code.exe` |
+| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg.sha256) | 打开磁盘映像，拖入「应用程序」 |
+| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg.sha256) | 选择 x64 版本，拖入「应用程序」 |
+| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage.sha256) | 添加执行权限后运行，保留原文件以便回退 |
+| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb.sha256) | 在 Ubuntu 24.04 上用系统安装器打开 |
