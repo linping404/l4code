@@ -30,14 +30,14 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 
 ## 二、L4 Code 带来了什么
 
-🆕 新增功能　·　<img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> 增强功能　·　截图中的项目、会话和用量均为示例。
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> 新增功能　·　<img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> 增强功能　·　截图中的项目、会话和用量均为示例。
 
 ### 1. 项目管理与并行会话
 
 <table>
   <tr>
     <td width="53%" valign="middle">
-      🆕 <strong>最近会话</strong><br><br>各项目的会话按用户最近一次发送消息的时间排序。运行中、待审批、待回答和未读的会话持续显示。已读会话在离开后默认保留 8 小时，时长可调。<br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>最近会话</strong><br><br>各项目的会话按用户最近一次发送消息的时间排序。运行中、待审批、待回答和未读的会话持续显示。已读会话在离开后默认保留 8 小时，时长可调。<br><br>
       <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> <strong>跨项目置顶</strong><br><br>不同项目的会话可集中置顶。再次发送消息会将会话移至首位，Agent 的回复不影响排序。<br><br>
       <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> <strong>数字跳转</strong><br><br>按住 <code>Ctrl</code> 查看编号，再按 <code>1</code> 到 <code>9</code> 跳转。同一会话在不同分区共用一个编号，如图中的 <code>Ctrl + 2</code>。
     </td>
@@ -60,7 +60,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>项目便签</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>项目便签</strong><br><br>
       项目便签可记录发布清单或待办事项，同一项目下的所有会话共用一份便签。内容仅保存在本机，不发送给模型。
     </td>
     <td width="62%" align="center" valign="middle">
@@ -69,7 +69,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
   </tr>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>悬浮预览与快速回复</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>悬浮预览与快速回复</strong><br><br>
       鼠标悬停在侧栏会话上时，可预览最近一条已完成的回复，并在浮窗中发送消息。当前会话和未发送的草稿保持不变。
     </td>
     <td width="62%" align="center" valign="middle">
@@ -93,7 +93,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
   </tr>
   <tr>
     <td width="48%" valign="middle">
-      🆕 <strong>待提交提醒</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>待提交提醒</strong><br><br>
       改动跨了多个话题，或积累了较多文件和代码改动时，「更改」旁会出现「建议整理提交」。点这里查看改动，再决定如何拆分提交。
     </td>
     <td width="52%" align="center" valign="middle">
@@ -107,7 +107,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>AI 会话主题</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>AI 会话主题</strong><br><br>
       AI 按主题整理对话，将同一主题下不连续的轮次归在一起。图中「筛选面板与条件标签」涵盖第 1–3 轮和第 5 轮。点击轮次可跳转到原文。
     </td>
     <td width="62%" align="center" valign="middle">
@@ -116,7 +116,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
   </tr>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>从主题另开会话</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>从主题另开会话</strong><br><br>
       点击主题右侧的箭头，新会话的草稿会自动引用原会话并标注相关轮次。原会话及其草稿保持不变。
     </td>
     <td width="62%" align="center" valign="middle">
@@ -128,7 +128,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>AI 提示词增强</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>AI 提示词增强</strong><br><br>
       点击输入框中的双星图标，AI 可针对草稿中尚未明确的条件提问。图中可选择需要检查的操作和结果形式。
     </td>
     <td width="62%" align="center" valign="middle">
@@ -158,7 +158,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>跨提供商模型预设</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>跨提供商模型预设</strong><br><br>
       把常用模型和推理强度排成一组。聚焦输入框，按 <code>Ctrl + ←</code> 或 <code>Ctrl + →</code> 切换档位。支持 Fast 的模型可以用 <code>Ctrl + ↑</code> 切换速度。
     </td>
     <td width="62%" align="center" valign="middle">
@@ -178,7 +178,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 
 ### 3. 额度、用量与耗时
 
-🆕 **额度与剩余时长**　输入框外圈的彩色线段表示剩余额度。把鼠标移到边线上，可以查看各项余量和重置时间。
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **额度与剩余时长**　输入框外圈的彩色线段表示剩余额度。把鼠标移到边线上，可以查看各项余量和重置时间。
 
 <table>
   <tr>
@@ -220,16 +220,16 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
   </tr>
 </table>
 
-🆕 **任务估时与耗时分析**　L4 Code 根据同一会话的历史用时估算短任务还要等多久。完成后点回复下方的时钟，查看模型、工具和等待各占了多久。图中这一轮共 14 秒，生成用了 10 秒，等待用了 4 秒。
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **任务估时与耗时分析**　L4 Code 根据同一会话的历史用时估算短任务还要等多久。完成后点回复下方的时钟，查看模型、工具和等待各占了多久。图中这一轮共 14 秒，生成用了 10 秒，等待用了 4 秒。
 
 <a href="screenshots/timing-zh.png"><img src="screenshots/timing-zh.png" width="722" alt="单轮耗时和输入输出明细"></a>
 
 ### 4. 更多功能
 
-- 🆕 **自动归档**　已搞定的会话按设定天数归档。重新激活会取消倒计时，归档后也能恢复。
+- <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **自动归档**　已搞定的会话按设定天数归档。重新激活会取消倒计时，归档后也能恢复。
 - <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> **本地 HTML 预览**　单击链接在应用内预览，按住 `Ctrl` 点击用系统浏览器打开，右键可选择在编辑器中打开。
-- 🆕 **出口 IP 评分**　在侧栏手动查询或开启定时检测。第三方服务会看到你的公网 IP，评分仅供参考。
-- 🆕 **休息提醒**　连续使用电脑 45 分钟后，桌面端会发一条静音通知。离开满 5 分钟，回来后重新计时。
+- <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **出口 IP 评分**　在侧栏手动查询或开启定时检测。第三方服务会看到你的公网 IP，评分仅供参考。
+- <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **休息提醒**　连续使用电脑 45 分钟后，桌面端会发一条静音通知。离开满 5 分钟，回来后重新计时。
 
 常用选项集中在「设置 → L4 Code 增强」。在「设置 → 关于」可以检查更新，下载后会自动校验安装包。
 

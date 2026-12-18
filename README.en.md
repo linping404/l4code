@@ -30,14 +30,14 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 
 ## 2. What changes in L4 Code
 
-🆕 New features · <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> Enhanced features · Screenshots use sample projects, threads and usage data.
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> New features · <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> Enhanced features · Screenshots use sample projects, threads and usage data.
 
 ### 1. Projects and parallel threads
 
 <table>
   <tr>
     <td width="53%" valign="middle">
-      🆕 <strong>Recent Threads</strong><br><br>Threads across projects are sorted by the time of the last user message. Active tasks, unread replies and requests for approval or input stay visible. After a user reads a thread and leaves it, the thread stays on the list for a configurable period, eight hours by default.<br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Recent Threads</strong><br><br>Threads across projects are sorted by the time of the last user message. Active tasks, unread replies and requests for approval or input stay visible. After a user reads a thread and leaves it, the thread stays on the list for a configurable period, eight hours by default.<br><br>
       <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> <strong>Cross-project pins</strong><br><br>Threads from different projects can be pinned together. Sending a message moves that thread to the top. Agent replies do not affect the order.<br><br>
       <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> <strong>Number shortcuts</strong><br><br>Hold <code>Ctrl</code> to see shortcuts, then press <code>1</code> through <code>9</code>. A thread has the same shortcut in every section, such as <code>Ctrl + 2</code> for “A11y tests”.
     </td>
@@ -60,7 +60,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>Project notes</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Project notes</strong><br><br>
       Project notes store checklists and other reminders across all threads in a project. Notes stay on the local device and are never sent to a model.
     </td>
     <td width="62%" align="center" valign="middle">
@@ -69,7 +69,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
   </tr>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>Hover preview and quick reply</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Hover preview and quick reply</strong><br><br>
       Hover over a thread in the sidebar to preview the latest completed reply and send a message from the popover. The current thread and its draft stay open.
     </td>
     <td width="62%" align="center" valign="middle">
@@ -93,7 +93,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
   </tr>
   <tr>
     <td width="48%" valign="middle">
-      🆕 <strong>Commit reminders</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Commit reminders</strong><br><br>
       When edits span several topics or touch many files or lines, “Consider committing” appears beside Changes. Review the diff to decide how to split your commits.
     </td>
     <td width="52%" align="center" valign="middle">
@@ -107,7 +107,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>AI conversation topics</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>AI conversation topics</strong><br><br>
       The topic index groups related turns even when they occur at different points in a conversation. “Filter panel and tags” covers turns 1–3 and 5. Select a range to jump to the original exchange.
     </td>
     <td width="62%" align="center" valign="middle">
@@ -116,7 +116,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
   </tr>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>Continue in a new thread</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Continue in a new thread</strong><br><br>
       Click the arrow beside a topic to start a new draft with a link to the original thread and the relevant turn numbers. The original thread and its draft remain unchanged.
     </td>
     <td width="62%" align="center" valign="middle">
@@ -128,7 +128,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>Prompt enhancement</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Prompt enhancement</strong><br><br>
       Click the stars in the composer to refine a draft. The model can ask about missing details, such as which interactions to check and what to deliver.
     </td>
     <td width="62%" align="center" valign="middle">
@@ -158,7 +158,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 <table>
   <tr>
     <td width="38%" valign="middle">
-      🆕 <strong>Model presets across providers</strong><br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Model presets across providers</strong><br><br>
       Group models and reasoning levels into presets. With the composer focused, use <code>Ctrl + ←</code> or <code>Ctrl + →</code> to cycle through them. On supported models, <code>Ctrl + ↑</code> toggles Fast mode.
     </td>
     <td width="62%" align="center" valign="middle">
@@ -178,7 +178,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 
 ### 3. Quota, usage and timing
 
-🆕 **Quota and time left** The colored outline around the composer shows your remaining quota. Hover over the border for balances and reset times.
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Quota and time left** The colored outline around the composer shows your remaining quota. Hover over the border for balances and reset times.
 
 <table>
   <tr>
@@ -220,16 +220,16 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
   </tr>
 </table>
 
-🆕 **Task estimates and timing** L4 Code uses earlier turns to estimate how long short tasks might take. Click the clock under a reply for a breakdown. In this 14-second turn, the model spent 10 seconds writing and the other 4 seconds were wait time.
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Task estimates and timing** L4 Code uses earlier turns to estimate how long short tasks might take. Click the clock under a reply for a breakdown. In this 14-second turn, the model spent 10 seconds writing and the other 4 seconds were wait time.
 
 <a href="screenshots/timing-en.png"><img src="screenshots/timing-en.png" width="722" alt="Time and token breakdown for one turn"></a>
 
 ### 4. More features
 
-- 🆕 **Automatic archiving** Settled threads move to the archive after a delay you choose. Reactivating a thread cancels the countdown. Archived threads can be restored.
+- <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Automatic archiving** Settled threads move to the archive after a delay you choose. Reactivating a thread cancels the countdown. Archived threads can be restored.
 - <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> **Local HTML previews** Click a local HTML link to preview it in the app, hold `Ctrl` while clicking to open it in your browser, or right-click to open it in your editor.
-- 🆕 **IP reputation** Check manually from the sidebar or schedule periodic checks. The service sees your public IP address. Scores are for reference only.
-- 🆕 **Break reminders** Get a silent reminder after 45 minutes of computer use. Five minutes away resets the timer.
+- <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **IP reputation** Check manually from the sidebar or schedule periodic checks. The service sees your public IP address. Scores are for reference only.
+- <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Break reminders** Get a silent reminder after 45 minutes of computer use. Five minutes away resets the timer.
 
 Find these options in Settings → L4 Code enhancements. Check for updates in Settings → About. L4 Code verifies the package after download.
 
