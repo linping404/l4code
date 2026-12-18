@@ -6,7 +6,9 @@
 
 [English](README.en.md) · [功能一览](#二l4-code-带来了什么) · [下载桌面版](https://github.com/linping404/l4code/releases/latest) · [让 Agent 帮你安装](#三让-agent-帮你安装) · [隐私说明](PRIVACY.md) · [反馈问题](https://github.com/linping404/l4code/issues)
 
-L4 Code 是基于 [T3 Code](https://github.com/pingdotgg/t3code) 的非官方开源增强版。我们从认知科学与人机交互的角度出发，围绕人类天然的认知局限，优化了原生应用的交互体验，让多项目、多会话并行工作更加轻松、舒适。
+L4 Code 是一款开源、跨平台的 AI 编程工作台，也是 [T3 Code](https://github.com/pingdotgg/t3code) 的非官方增强版。你可以在同一个窗口里集中管理多个项目的 Codex、Claude Code 等 AI 编程会话。
+
+同时推进多项任务时，把鼠标悬停在其他会话上就能预览并回复，无需离开当前会话。跨项目置顶、AI 会话主题整理和项目便签帮你跟踪进度，减少来回切换时的注意力消耗。
 
 ![工作区左侧依次显示最近会话、已置顶和项目，右侧展开会话详情](screenshots/workspace-zh.png)
 

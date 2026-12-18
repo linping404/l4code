@@ -6,7 +6,9 @@
 
 [简体中文](README.md) · [Features](#2-what-changes-in-l4-code) · [Download for desktop](https://github.com/linping404/l4code/releases/latest) · [Install with an agent](#3-install-with-an-agent) · [Privacy](PRIVACY.md) · [Issues](https://github.com/linping404/l4code/issues)
 
-L4 Code is an unofficial, open-source fork of [T3 Code](https://github.com/pingdotgg/t3code). Drawing on cognitive science and human-computer interaction, we’ve refined the original interface to account for the natural limits of human cognition and make working across multiple projects and threads more comfortable.
+L4 Code is an open-source, cross-platform desktop app for managing AI coding sessions across projects. This unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) brings Codex, Claude Code and other coding agents together in one window.
+
+When several tasks are running in parallel, hover over another thread to preview it and reply without leaving your current conversation. Pin threads across projects, browse AI-generated topic summaries and keep project notes to pick up where you left off.
 
 ![Recent Threads, Pinned and Projects alongside a mobile layout review and its thread details](screenshots/workspace-en.png)
 
