@@ -222,7 +222,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
   </tr>
 </table>
 
-<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Task estimates and timing** L4 Code uses earlier turns to estimate how long short tasks might take. Click the clock under a reply for a breakdown. In this 14-second turn, the model spent 10 seconds writing and the other 4 seconds were wait time.
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Task estimates and timing** Starting with your first message, L4 Code uses gradient boosting regression trees (GBRT) and ridge regression on your device to predict whether a task will finish within a minute of sending. When confidence is high, “Expected to finish within 1 minute” appears above the composer. Click the clock under a reply for a breakdown. In this 14-second turn, the model spent 10 seconds writing and the other 4 seconds were wait time.
 
 <a href="screenshots/timing-en.png"><img src="screenshots/timing-en.png" width="722" alt="Time and token breakdown for one turn"></a>
 
@@ -259,12 +259,12 @@ Launch the app and report the version, installation path and verification result
 完成后请启动应用，告诉我版本、安装位置和验证结果。
 ```
 
-## 4. Download L4 Code 0.2.1
+## 4. Download L4 Code 0.2.2
 
 | Platform | Download and verify | Installation |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip.sha256) | Extract the entire archive into a new folder and run `L4 Code.exe` |
-| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg.sha256) | Open the disk image and drag L4 Code to Applications |
-| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg.sha256) | Use the x64 image and drag L4 Code to Applications |
-| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage.sha256) | Make the file executable and launch it. Keep the old file for rollback |
-| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-windows-x64.zip.sha256) | Extract the entire archive into a new folder and run `L4 Code.exe` |
+| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-arm64.dmg.sha256) | Open the disk image and drag L4 Code to Applications |
+| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-x64.dmg.sha256) | Use the x64 image and drag L4 Code to Applications |
+| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.AppImage.sha256) | Make the file executable and launch it. Keep the old file for rollback |
+| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |

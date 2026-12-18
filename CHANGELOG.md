@@ -1,3 +1,29 @@
+# v0.2.2
+
+[中文版](https://github.com/linping404/l4code/blob/v0.2.2/README.md) · [English guide](https://github.com/linping404/l4code/blob/v0.2.2/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.2/PRIVACY.md)
+
+## 这次值得等一会儿吗？
+
+从第一轮对话起，L4 Code 就能预测任务是否会在发送后 1 分钟内完成。有把握时，输入框上方会显示「预计 1 分钟内完成」。没有提示时，任务也可能很快结束。
+
+预测在本机运行，结合梯度提升回归树（GBRT）和岭回归（Ridge Regression），只使用本轮请求和已经收到的进度等信号。无需历史样本，不额外调用大语言模型。使用 xhigh、max、ultra 或 persistent 时，会等到首条完整进度或流式正文到达后才可能提示。
+
+**升级**　v0.2.0 和 v0.2.1 可在「设置 → 关于」检查更新。Windows 包未签名，macOS 包仅有临时签名，未经 Apple 公证。请核对同名 `.sha256` 文件。
+
+Apple Silicon 包由 Intel Mac 交叉构建，已检查签名和架构，尚未在 Apple Silicon 上实测启动。
+
+## Is it worth waiting a minute?
+
+Starting with your first message, L4 Code predicts whether the task will finish within one minute of sending. When confidence is high, “Expected to finish within 1 minute” appears above the composer. A task can still finish quickly without a hint.
+
+The prediction runs on your device using gradient boosting regression trees (GBRT) and ridge regression. It uses only the current request and incoming events, with no conversation history or extra LLM calls. At xhigh, max, ultra or persistent effort, the hint waits for a complete progress update or a streaming final answer.
+
+**Upgrade**　In v0.2.0 or v0.2.1, go to Settings → About to check for updates. The Windows build is unsigned. The macOS builds are ad hoc signed and not notarized. Verify your download against its matching `.sha256` file.
+
+The Apple Silicon package was cross-built on an Intel Mac. Its signature and architecture were checked, but native launch on Apple Silicon remains untested.
+
+[完整变更 / Full changelog](https://github.com/linping404/l4code/compare/v0.2.1...v0.2.2)
+
 # v0.2.1
 
 [中文版](https://github.com/linping404/l4code/blob/v0.2.1/README.md) · [English guide](https://github.com/linping404/l4code/blob/v0.2.1/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.1/PRIVACY.md)

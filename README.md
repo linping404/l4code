@@ -222,7 +222,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
   </tr>
 </table>
 
-<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **任务估时与耗时分析**　L4 Code 根据同一会话的历史用时估算短任务还要等多久。完成后点回复下方的时钟，查看模型、工具和等待各占了多久。图中这一轮共 14 秒，生成用了 10 秒，等待用了 4 秒。
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **任务估时与耗时分析**　从第一轮起，L4 Code 就能用本地的梯度提升回归树（GBRT）和岭回归（Ridge Regression）预测任务能否在发送后 1 分钟内完成。有把握时，输入框上方会显示「预计 1 分钟内完成」。完成后点回复下方的时钟，查看模型、工具和等待各占了多久。图中这一轮共 14 秒，生成用了 10 秒，等待用了 4 秒。
 
 <a href="screenshots/timing-zh.png"><img src="screenshots/timing-zh.png" width="722" alt="单轮耗时和输入输出明细"></a>
 
@@ -259,12 +259,12 @@ Keep existing threads and settings. Never force-quit the app or bypass security 
 Launch the app and report the version, installation path and verification result.
 ```
 
-## 四、下载 L4 Code 0.2.1
+## 四、下载 L4 Code 0.2.2
 
 | 平台 | 下载与校验 | 安装方式 |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-windows-x64.zip.sha256) | 完整解压到新目录，启动 `L4 Code.exe` |
-| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-arm64.dmg.sha256) | 打开磁盘映像，拖入「应用程序」 |
-| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-macos-x64.dmg.sha256) | 选择 x64 版本，拖入「应用程序」 |
-| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.AppImage.sha256) | 添加执行权限后运行，保留原文件以便回退 |
-| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.1/L4-Code-0.2.1-linux-x64.deb.sha256) | 在 Ubuntu 24.04 上用系统安装器打开 |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-windows-x64.zip.sha256) | 完整解压到新目录，启动 `L4 Code.exe` |
+| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-arm64.dmg.sha256) | 打开磁盘映像，拖入「应用程序」 |
+| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-macos-x64.dmg.sha256) | 选择 x64 版本，拖入「应用程序」 |
+| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.AppImage.sha256) | 添加执行权限后运行，保留原文件以便回退 |
+| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.2/L4-Code-0.2.2-linux-x64.deb.sha256) | 在 Ubuntu 24.04 上用系统安装器打开 |
