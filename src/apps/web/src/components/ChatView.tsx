@@ -4293,15 +4293,18 @@ export default function ChatView(props: ChatViewProps) {
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
                     {isWorking &&
+                      !backgroundThread &&
+                      !embedded &&
                       serverThreadShell &&
                       serverProjection &&
                       activeRunningTurnId &&
                       pendingApprovals.length === 0 &&
                       pendingUserInputs.length === 0 && (
                         <ComposerRunEstimate
+                          key={JSON.stringify([routeThreadKey, activeRunningTurnId])}
                           shell={serverThreadShell}
                           thread={serverProjection}
-                          rows={serverVisibleTurnItems}
+                          threadRef={routeThreadRef}
                           id={activeRunningTurnId}
                         />
                       )}

@@ -10032,14 +10032,7 @@
   "053874d81eaeaa89": "Användningsgränser",
   "b2623d5adf5b4887": [["label"], ": ", ["left"], " % kvar"],
   "f02d6c84daf6ee84": ["Återställs ", ["when"]],
-  "1ee721412a47ffc8": "Troligen inom 30 sekunder",
-  "ea65c75ed9fc7c4a": ["Totalt cirka ", ["low"], "–", ["high"], " min"],
-  "4404fdfa3282a37b": ["Totalt cirka ", ["low"], "–", ["high"], " s"],
-  "7096019c3728a18d": [
-    "Baserat på ",
-    ["samples"],
-    " liknande omgångar i den här tråden med samma modell och resonemangsnivå."
-  ],
+  "ee26b7d4d4618efa": "Beräknas bli klar inom 1 minut",
   "4de003568e8815a2": "Kontrollerar datorns resurser",
   "f78afb774a96163b": "Resurskontrollerna pågår fortfarande. Du kan välja en dator i inmatningsfältet.",
   "07d96b279f79c972": "Välj en dator för att fortsätta",

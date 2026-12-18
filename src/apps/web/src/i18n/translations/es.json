@@ -10084,14 +10084,7 @@
   "053874d81eaeaa89": "Límites de uso",
   "b2623d5adf5b4887": [["label"], ": ", ["left"], " % restante"],
   "f02d6c84daf6ee84": ["Se restablece el ", ["when"]],
-  "1ee721412a47ffc8": "Probablemente en menos de 30 segundos",
-  "ea65c75ed9fc7c4a": ["Unos ", ["low"], "–", ["high"], " min en total"],
-  "4404fdfa3282a37b": ["Unos ", ["low"], "–", ["high"], " s en total"],
-  "7096019c3728a18d": [
-    "Estimación basada en ",
-    ["samples"],
-    " turnos similares de esta conversación con el mismo modelo y esfuerzo."
-  ],
+  "ee26b7d4d4618efa": "Se espera que termine en 1 minuto",
   "4de003568e8815a2": "Comprobando los recursos de las máquinas",
   "f78afb774a96163b": "Las comprobaciones de recursos siguen en curso. Puedes elegir una máquina en el cuadro de mensaje.",
   "07d96b279f79c972": "Elige una máquina para continuar",

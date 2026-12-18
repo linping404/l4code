@@ -11049,14 +11049,7 @@
   "053874d81eaeaa89": "Limity użycia",
   "b2623d5adf5b4887": [["label"], ": pozostało ", ["left"], "%"],
   "f02d6c84daf6ee84": ["Odnowienie ", ["when"]],
-  "1ee721412a47ffc8": "Prawdopodobnie do 30 sekund",
-  "ea65c75ed9fc7c4a": ["Łącznie ok. ", ["low"], "–", ["high"], " min"],
-  "4404fdfa3282a37b": ["Łącznie ok. ", ["low"], "–", ["high"], " s"],
-  "7096019c3728a18d": [
-    "Podstawą jest ",
-    ["samples"],
-    " podobnych tur tej rozmowy z tym samym modelem i poziomem rozumowania."
-  ],
+  "ee26b7d4d4618efa": "Przewidywane zakończenie w ciągu 1 minuty",
   "4de003568e8815a2": "Sprawdzanie zasobów komputera",
   "f78afb774a96163b": "Sprawdzanie zasobów nadal trwa. Możesz wybrać komputer w kompozytorze.",
   "07d96b279f79c972": "Wybierz komputer, aby kontynuować",

@@ -10150,14 +10150,7 @@
   "053874d81eaeaa89": "Limites d’utilisation",
   "b2623d5adf5b4887": [["label"], " : ", ["left"], " % restant"],
   "f02d6c84daf6ee84": ["Réinitialisation le ", ["when"]],
-  "1ee721412a47ffc8": "Probablement moins de 30 secondes",
-  "ea65c75ed9fc7c4a": ["Environ ", ["low"], "–", ["high"], " min au total"],
-  "4404fdfa3282a37b": ["Environ ", ["low"], "–", ["high"], " s au total"],
-  "7096019c3728a18d": [
-    "Estimation sur ",
-    ["samples"],
-    " tours similaires de cette conversation avec le même modèle et le même effort."
-  ],
+  "ee26b7d4d4618efa": "Fin prévue en moins d’une minute",
   "4de003568e8815a2": "Vérification des ressources des machines",
   "f78afb774a96163b": "Les vérifications des ressources sont en cours. Vous pouvez choisir une machine dans la zone de saisie.",
   "07d96b279f79c972": "Choisissez une machine pour continuer",

@@ -9922,14 +9922,7 @@
   "053874d81eaeaa89": "Usage limits",
   "b2623d5adf5b4887": [["label"], ": ", ["left"], "% left"],
   "f02d6c84daf6ee84": ["Resets ", ["when"]],
-  "1ee721412a47ffc8": "Likely within 30 seconds",
-  "ea65c75ed9fc7c4a": ["About ", ["low"], "–", ["high"], " min total"],
-  "4404fdfa3282a37b": ["About ", ["low"], "–", ["high"], " s total"],
-  "7096019c3728a18d": [
-    "Based on ",
-    ["samples"],
-    " similar turns in this conversation with the same model and effort."
-  ],
+  "ee26b7d4d4618efa": "Expected to finish within 1 minute",
   "4de003568e8815a2": "Checking machine resources",
   "f78afb774a96163b": "Resource checks are still running. You can choose a machine in the composer.",
   "07d96b279f79c972": "Choose a machine to continue",

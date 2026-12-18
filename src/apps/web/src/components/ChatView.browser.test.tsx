@@ -944,7 +944,6 @@ it("a delegated thread names its source by the environment's current name in bot
 
 it("keeps the live globe on the right and the short estimate and quota on the current composer", async () => {
   await import("~/index.css");
-  const history = threadWithHistory("live-estimate", 5);
   const date = Date.parse("2026-12-14T06:00:00Z");
   vi.setSystemTime(date);
   using _clock = {
@@ -952,55 +951,44 @@ it("keeps the live globe on the right and the short estimate and quota on the cu
       vi.useRealTimers();
     },
   };
-  const thread = {
-    ...history,
-    title: "检查演示文稿导出进度",
-    pinned: true as const,
-    runs: history.runs.map((r, i) => {
-      const requestedAt = DateTime.makeUnsafe(date - (4 - i) * 60_000 - 2800);
-      return {
-        ...r,
+  const requestedAt = DateTime.makeUnsafe(date - 2800);
+  function liveThread(name: string, streaming: boolean) {
+    const fixture = threadWithHistory(name, 1);
+    return {
+      ...fixture,
+      title: name,
+      pinned: true as const,
+      runs: fixture.runs.map((run) => ({
+        ...run,
+        modelSelection: {
+          ...run.modelSelection,
+          options: [{ id: "reasoningEffort", value: "ultra" }],
+        },
         requestedAt,
         startedAt: requestedAt,
-        completedAt: i === 4 ? null : DateTime.makeUnsafe(requestedAt.epochMilliseconds + 16_000),
-        status: i === 4 ? ("running" as const) : ("completed" as const),
-      };
-    }),
-    items: history.items.map((it, i) =>
-      it.type === "user_message"
-        ? {
-            ...it,
-            text: [
-              "预览和导出有什么区别？",
-              "为什么导出后字体不一样？",
-              "怎么保留原来的字体？",
-              "怎么将封面标题居中？",
-              "导出后怎么检查字体？",
-            ][i / 2]!,
-          }
-        : it.type === "assistant_message"
-          ? {
-              ...it,
-              text: [
-                "预览只渲染当前页面，导出会打包演示文稿。",
-                "先检查目标电脑是否安装了原字体。",
-                "可以在保存之前嵌入允许分发的字体。",
-                "选择标题框，在对齐菜单中选择水平居中。",
-                "可以先检查文档内嵌的字体列表。",
-              ][(i - 1) / 2]!,
-              ...(i === 9
-                ? {
-                    streaming: true,
-                    status: "running" as const,
-                    startedAt: DateTime.makeUnsafe(date - 1200),
-                    completedAt: null,
-                  }
-                : {}),
-            }
-          : it,
-    ),
-  };
-  using _env = installFakeEnvironment([thread], {
+        completedAt: null,
+        status: "running" as const,
+      })),
+      items: fixture.items.map((item) =>
+        item.type === "user_message"
+          ? { ...item, text: streaming ? "导出后怎么检查字体？" : "怎么保留原来的字体？" }
+          : item.type === "assistant_message"
+            ? {
+                ...item,
+                phase: "final_answer" as const,
+                streaming,
+                status: streaming ? ("running" as const) : ("completed" as const),
+                text: "可以先检查文档内嵌的字体列表。",
+                startedAt: DateTime.makeUnsafe(date - 1200),
+                completedAt: streaming ? null : DateTime.makeUnsafe(date - 10),
+              }
+            : item,
+      ),
+    };
+  }
+  const thread = liveThread("live-estimate", true);
+  const other = liveThread("non-streaming", false);
+  using _env = installFakeEnvironment([thread, other], {
     providers: [
       {
         ...CODEX_PROVIDER,
@@ -1055,6 +1043,9 @@ it("keeps the live globe on the right and the short estimate and quota on the cu
     ).not.toBeNull(),
   );
   expect(document.querySelectorAll("[data-composer-estimate]")).toHaveLength(1);
+  expect(document.querySelector("[data-composer-estimate]")).toHaveTextContent(
+    "Expected to finish within 1 minute",
+  );
   const quota = document.querySelector("[data-chat-composer-main-surface] [data-composer-quota]");
   expect(quota).toHaveAttribute("data-composer-quota", "68");
   expect(quota).toHaveClass("text-success");
@@ -1089,6 +1080,11 @@ it("keeps the live globe on the right and the short estimate and quota on the cu
   expect(globe.right).toBeLessThan(
     document.querySelector("[data-task-progress] [data-run-phase]")!.getBoundingClientRect().left,
   );
+  await act(async () => {
+    await router.navigate({ to: `/${ENVIRONMENT_ID}/${other.id}` });
+  });
+  await expect.element(page.getByText("怎么保留原来的字体？", { exact: true })).toBeVisible();
+  expect(document.querySelector("[data-composer-estimate]")).toBeNull();
 });
 
 it("selects a text generator for draft enhancement and turns it off independently", async () => {

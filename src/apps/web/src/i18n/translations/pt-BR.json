@@ -10116,14 +10116,7 @@
   "053874d81eaeaa89": "Limites de uso",
   "b2623d5adf5b4887": [["label"], ": ", ["left"], "% restante"],
   "f02d6c84daf6ee84": ["Reinicia em ", ["when"]],
-  "1ee721412a47ffc8": "Provavelmente em até 30 segundos",
-  "ea65c75ed9fc7c4a": ["Cerca de ", ["low"], "–", ["high"], " min no total"],
-  "4404fdfa3282a37b": ["Cerca de ", ["low"], "–", ["high"], " s no total"],
-  "7096019c3728a18d": [
-    "Com base em ",
-    ["samples"],
-    " turnos semelhantes desta conversa com o mesmo modelo e esforço."
-  ],
+  "ee26b7d4d4618efa": "Previsão de conclusão em até 1 minuto",
   "4de003568e8815a2": "Verificando os recursos das máquinas",
   "f78afb774a96163b": "As verificações de recursos ainda estão em andamento. Você pode escolher uma máquina no editor de mensagens.",
   "07d96b279f79c972": "Escolha uma máquina para continuar",

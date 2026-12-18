@@ -10164,14 +10164,7 @@
   "053874d81eaeaa89": "Nutzungslimits",
   "b2623d5adf5b4887": [["label"], ": ", ["left"], " % übrig"],
   "f02d6c84daf6ee84": ["Zurücksetzung ", ["when"]],
-  "1ee721412a47ffc8": "Voraussichtlich unter 30 Sekunden",
-  "ea65c75ed9fc7c4a": ["Insgesamt ca. ", ["low"], "–", ["high"], " Min."],
-  "4404fdfa3282a37b": ["Insgesamt ca. ", ["low"], "–", ["high"], " Sek."],
-  "7096019c3728a18d": [
-    "Grundlage sind ",
-    ["samples"],
-    " ähnliche Runden in dieser Unterhaltung mit demselben Modell und Denkaufwand."
-  ],
+  "ee26b7d4d4618efa": "Voraussichtlich innerhalb von 1 Minute fertig",
   "4de003568e8815a2": "Rechnerressourcen werden geprüft",
   "f78afb774a96163b": "Die Ressourcenprüfung läuft noch. Du kannst im Eingabefeld einen Rechner wählen.",
   "07d96b279f79c972": "Wähle einen Rechner, um fortzufahren",
