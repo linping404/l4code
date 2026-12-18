@@ -222,7 +222,11 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
   </tr>
 </table>
 
-<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **任务估时与耗时分析**　从第一轮起，L4 Code 就能用本地的梯度提升回归树（GBRT）和岭回归（Ridge Regression）预测任务能否在发送后 1 分钟内完成。有把握时，输入框上方会显示「预计 1 分钟内完成」。完成后点回复下方的时钟，查看模型、工具和等待各占了多久。图中这一轮共 14 秒，生成用了 10 秒，等待用了 4 秒。
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **一分钟预测**　从第一轮起，L4 Code 就能用本地的梯度提升回归树（GBRT）和岭回归（Ridge Regression）预测任务能否在发送后 1 分钟内完成。有把握时，输入框上方会显示「预计 1 分钟内完成」。
+
+<a href="screenshots/minute-zh.png"><img src="screenshots/minute-zh.png" width="722" alt="输入框上方显示「预计 1 分钟内完成」"></a>
+
+**耗时分析**　完成后点回复下方的时钟，查看模型、工具和等待各占了多久。图中这一轮共 14 秒，生成用了 10 秒，等待用了 4 秒。
 
 <a href="screenshots/timing-zh.png"><img src="screenshots/timing-zh.png" width="722" alt="单轮耗时和输入输出明细"></a>
 

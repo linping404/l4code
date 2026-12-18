@@ -6,6 +6,8 @@
 
 从第一轮对话起，L4 Code 就能预测任务是否会在发送后 1 分钟内完成。有把握时，输入框上方会显示「预计 1 分钟内完成」。没有提示时，任务也可能很快结束。
 
+<a href="screenshots/minute-zh.png"><img src="screenshots/minute-zh.png" width="722" alt="输入框上方显示「预计 1 分钟内完成」"></a>
+
 预测在本机运行，结合梯度提升回归树（GBRT）和岭回归（Ridge Regression），只使用本轮请求和已经收到的进度等信号。无需历史样本，不额外调用大语言模型。使用 xhigh、max、ultra 或 persistent 时，会等到首条完整进度或流式正文到达后才可能提示。
 
 **升级**　v0.2.0 和 v0.2.1 可在「设置 → 关于」检查更新。Windows 包未签名，macOS 包仅有临时签名，未经 Apple 公证。请核对同名 `.sha256` 文件。
@@ -15,6 +17,8 @@ Apple Silicon 包由 Intel Mac 交叉构建，已检查签名和架构，尚未�
 ## Is it worth waiting a minute?
 
 Starting with your first message, L4 Code predicts whether the task will finish within one minute of sending. When confidence is high, “Expected to finish within 1 minute” appears above the composer. A task can still finish quickly without a hint.
+
+<a href="screenshots/minute-en.png"><img src="screenshots/minute-en.png" width="722" alt="Expected to finish within 1 minute above the composer"></a>
 
 The prediction runs on your device using gradient boosting regression trees (GBRT) and ridge regression. It uses only the current request and incoming events, with no conversation history or extra LLM calls. At xhigh, max, ultra or persistent effort, the hint waits for a complete progress update or a streaming final answer.
 

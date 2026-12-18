@@ -222,7 +222,11 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
   </tr>
 </table>
 
-<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Task estimates and timing** Starting with your first message, L4 Code uses gradient boosting regression trees (GBRT) and ridge regression on your device to predict whether a task will finish within a minute of sending. When confidence is high, “Expected to finish within 1 minute” appears above the composer. Click the clock under a reply for a breakdown. In this 14-second turn, the model spent 10 seconds writing and the other 4 seconds were wait time.
+<img src="screenshots/new.png" width="33" height="16" alt="NEW"> **One-minute prediction** Starting with your first message, L4 Code uses gradient boosting regression trees (GBRT) and ridge regression on your device to predict whether a task will finish within a minute of sending. When confidence is high, “Expected to finish within 1 minute” appears above the composer.
+
+<a href="screenshots/minute-en.png"><img src="screenshots/minute-en.png" width="722" alt="Expected to finish within 1 minute above the composer"></a>
+
+**Timing breakdown** Click the clock under a reply for a breakdown. In this 14-second turn, the model spent 10 seconds writing and the other 4 seconds were wait time.
 
 <a href="screenshots/timing-en.png"><img src="screenshots/timing-en.png" width="722" alt="Time and token breakdown for one turn"></a>
 
