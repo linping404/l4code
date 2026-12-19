@@ -402,6 +402,8 @@ import {
   ServerPrepareTriageResult,
   OtlpEndpointCheckResult,
   ServerConfig,
+  ProviderIpResult,
+  ProviderIpTarget,
   ServerProviderUpdateError,
   ServerProviderUpdateInput,
   ServerLifecycleStreamEvent,
@@ -624,6 +626,7 @@ export const WS_METHODS = {
   serverProbe: "server.probe",
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
+  serverCheckProviderIp: "server.checkProviderIp",
   serverRefreshProviders: "server.refreshProviders",
   toolsList: "tools.list",
   toolsAgentMcpServers: "tools.agentMcpServers",
@@ -813,6 +816,16 @@ const WsServerGetConfigRpc = Rpc.make(WS_METHODS.serverGetConfig, {
   payload: Schema.Struct({}),
   success: ServerConfig,
   error: Schema.Union([KeybindingsConfigError, ServerSettingsError, EnvironmentAuthorizationError]),
+});
+
+const WsServerCheckProviderIpRpc = Rpc.make(WS_METHODS.serverCheckProviderIp, {
+  payload: Schema.Struct({
+    instanceId: ProviderInstanceId,
+    model: TrimmedNonEmptyString,
+    target: ProviderIpTarget,
+  }),
+  success: ProviderIpResult,
+  error: EnvironmentAuthorizationError,
 });
 
 export const WsServerRefreshProvidersRpc = Rpc.make(WS_METHODS.serverRefreshProviders, {
@@ -2736,6 +2749,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsGuestShareCreateRpc,
   WsServerProbeRpc,
   WsServerGetConfigRpc,
+  WsServerCheckProviderIpRpc,
   WsServerRefreshProvidersRpc,
   WsToolsListRpc,
   WsToolsAgentMcpServersRpc,

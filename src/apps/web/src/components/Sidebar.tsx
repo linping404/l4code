@@ -1322,16 +1322,21 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     draggedProjectKey === null
       ? undefined
       : projectGroups.find((group) => group.projectKey === draggedProjectKey);
-  const dropProject = useStableCallback((target: SidebarProjectSnapshot) => {
-    if (!manualProjectOrder || !draggedProject) return;
+  const canChangePin =
+    !!draggedProject && !draggedProject.archived && canPinProject(draggedProject);
+  const dropProject = useStableCallback(async (target: SidebarProjectSnapshot) => {
+    setDraggedProjectKey(null);
+    if (!manualProjectOrder || !draggedProject || draggedProject === target) return;
+    if (!target.archived && draggedProject.pinned !== target.pinned) {
+      if (!canChangePin) return;
+      const result = await setProjectGroupPinned(draggedProject, target.pinned);
+      if (result._tag !== "Success") return;
+    }
+    // 置顶项目在界面中排在前面，跨区时必须从拖动前的显示顺序计算落点。
+    const groups = target.archived ? projectGroups : scopeGroups;
     useUiStateStore
       .getState()
-      .reorderProjects(
-        projectGroups,
-        projectGroups.indexOf(draggedProject),
-        projectGroups.indexOf(target),
-      );
-    setDraggedProjectKey(null);
+      .reorderProjects(groups, groups.indexOf(draggedProject), groups.indexOf(target));
   });
   const startThreadInProjectFolder = useStableCallback((group: SidebarProjectSnapshot) => {
     if (isMobile) setOpenMobile(false);
@@ -1382,7 +1387,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "pin":
           case "unpin":
-            setProjectGroupPinned(group, clicked.value === "pin");
+            void setProjectGroupPinned(group, clicked.value === "pin");
             return;
           case "project-settings":
             openProjectSettings(group);
@@ -3997,6 +4002,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onSnooze={attemptSnooze}
                           onUnsnooze={attemptUnsnooze}
                           onPin={attemptPin}
+                          onRemoveRecent={section === "recent" ? recent.remove : undefined}
                           onUnpin={attemptUnpin}
                           onAcknowledgeWoke={acknowledgeWoke}
                           onFileDropThreads={handleThreadFileDrop}
@@ -4029,15 +4035,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           marker="recent-header"
                           label={recentLabel}
                           count={recent.threads.length}
+                          summary={{ threads: recent.threads, onOpen: navigateToThread }}
                           toggle={{ expanded: recent.expanded, onToggle: recent.toggle }}
                           action={
                             <SidebarClearPinsButton
                               recent
-                              disabled={
-                                !recent.canClear || dragState !== null || optimisticDrop !== null
-                              }
-                              onClear={recent.clearRead}
-                              label={gt`Clear read`}
+                              disabled={dragState !== null || optimisticDrop !== null}
+                              onClear={recent.clearAll}
+                              label={gt`Clear all`}
                             />
                           }
                         />,
@@ -4170,9 +4175,49 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             </li>,
                           );
                         }
-                        for (const folder of projectFolders) {
+                        const draggedIndex = projectFolders.findIndex(
+                          (folder) => folder.group === draggedProject,
+                        );
+                        for (const [index, folder] of projectFolders.entries()) {
                           const folderRow = sidebarFolderRowId(folder.group.projectKey);
                           const hasOverflow = folder.threads.length > PROJECT_FOLDER_PREVIEW_COUNT;
+                          const rows = folder.threads.map((thread) =>
+                            renderThreadRow(thread, "active", folderRow),
+                          );
+                          const content = hasOverflow
+                            ? [
+                                <SidebarProjectThreadList
+                                  key={folderRow}
+                                  expanded={folder.showAll}
+                                  multiline={folderRowsMultiline}
+                                >
+                                  {rows}
+                                </SidebarProjectThreadList>,
+                                <li key={`${folderRow}:more`} className="list-none">
+                                  <button
+                                    type="button"
+                                    data-sidebar-row={`${folderRow}:more`}
+                                    data-sidebar-parent={folderRow}
+                                    aria-expanded={folder.showAll}
+                                    onClick={() =>
+                                      toggleProjectFolderShowAll(folder.group.projectKey)
+                                    }
+                                    className={REVEAL_ROW_CLASS_NAME}
+                                  >
+                                    <ChevronDownIcon
+                                      aria-hidden
+                                      className={cn(
+                                        "size-4 shrink-0",
+                                        folder.showAll && "rotate-180",
+                                      )}
+                                    />
+                                    {folder.showAll
+                                      ? gt`Show less`
+                                      : gt`Expand all (${{ count: folder.threads.length }})`}
+                                  </button>
+                                </li>,
+                              ]
+                            : rows;
                           items.push(
                             <SidebarProjectFolderHeader
                               key={`project-folder:${folder.group.projectKey}`}
@@ -4181,45 +4226,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               hiddenThreads={folder.hiddenThreads}
                               onDragProject={manualProjectOrder ? setDraggedProjectKey : undefined}
                               draggedProject={draggedProject}
+                              canChangePin={canChangePin}
+                              dropAfter={index > draggedIndex}
                               onDropProject={dropProject}
                               onToggle={toggleProjectFolder}
                               onNewThread={startThreadInProjectFolder}
                               onContextMenu={handleProjectFolderContextMenu}
-                            />,
-                          );
-                          const rows = folder.threads.map((thread) =>
-                            renderThreadRow(thread, "active", folderRow),
-                          );
-                          if (!hasOverflow) {
-                            items.push(...rows);
-                            continue;
-                          }
-                          items.push(
-                            <SidebarProjectThreadList
-                              key={folderRow}
-                              expanded={folder.showAll}
-                              multiline={folderRowsMultiline}
                             >
-                              {rows}
-                            </SidebarProjectThreadList>,
-                            <li key={`${folderRow}:more`} className="list-none">
-                              <button
-                                type="button"
-                                data-sidebar-row={`${folderRow}:more`}
-                                data-sidebar-parent={folderRow}
-                                aria-expanded={folder.showAll}
-                                onClick={() => toggleProjectFolderShowAll(folder.group.projectKey)}
-                                className={REVEAL_ROW_CLASS_NAME}
-                              >
-                                <ChevronDownIcon
-                                  aria-hidden
-                                  className={cn("size-4 shrink-0", folder.showAll && "rotate-180")}
-                                />
-                                {folder.showAll
-                                  ? gt`Show less`
-                                  : gt`Expand all (${{ count: folder.threads.length }})`}
-                              </button>
-                            </li>,
+                              {content}
+                            </SidebarProjectFolderHeader>,
                           );
                         }
                         continue;
@@ -4234,6 +4249,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 label={pinnedLabel}
                                 className={recent.threads.length > 0 ? "mt-2" : ""}
                                 count={pinnedThreads.length}
+                                summary={{ threads: pinnedThreads, onOpen: navigateToThread }}
                                 action={
                                   <SidebarClearPinsButton
                                     disabled={dragState !== null || optimisticDrop !== null}

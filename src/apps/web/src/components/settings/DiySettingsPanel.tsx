@@ -79,7 +79,7 @@ export function DiySettingsPanel() {
   const features = [
     [
       gt`IP reputation`,
-      gt`Click IP at the bottom of the sidebar to check this device’s public IP or turn on automatic checks.`,
+      gt`Click IP at the bottom of the sidebar to check the model endpoint’s egress IP or enable automatic checks.`,
     ],
     [
       gt`Project icon`,

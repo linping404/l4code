@@ -441,6 +441,7 @@ import {
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { useIpCheckTarget } from "./sidebar/ipReputation";
 import { assetEnvironment } from "../state/assets";
 import {
   readEnvironmentScope,
@@ -2037,6 +2038,13 @@ export default function ChatView(props: ChatViewProps) {
   };
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const backgroundThread = use(BackgroundThreadContext);
+  useIpCheckTarget(
+    providerEnvironmentId,
+    embedded || poppedOut || backgroundThread || (isServerThread && activeThread === undefined)
+      ? null
+      : activeProviderStatus,
+    activeUsageModel,
+  );
   const ownerDocument = view.document;
   const scriptKeybindings =
     useAtomValue(serverEnvironment.configValueAtom(environmentId))?.keybindings ??

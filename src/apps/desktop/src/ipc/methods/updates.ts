@@ -20,7 +20,20 @@ export const l4Update = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.updates.l4")(function* (request) {
     const { l4Update: update } = yield* DesktopUpdates.DesktopUpdates;
     if (update) return yield* Effect.promise(() => update(request));
-    return { status: "disabled", version: "", format: "", percent: 0, error: "" } as const;
+    return {
+      status: "disabled",
+      version: "",
+      format: "",
+      percent: 0,
+      error: "",
+      mode: "unsupported",
+      modeReason: "unsupported-platform",
+      autoCheck: false,
+      dismissedVersion: "",
+      snoozeUntil: 0,
+      canMoveToApplications: false,
+      detail: "",
+    } as const;
   }),
 });
 

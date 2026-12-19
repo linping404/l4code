@@ -1,3 +1,33 @@
+# v0.2.3
+
+[中文版](https://github.com/linping404/l4code/blob/v0.2.3/README.md) · [English guide](https://github.com/linping404/l4code/blob/v0.2.3/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.3/PRIVACY.md)
+
+## 应用内一键升级、侧栏更新提醒与体验优化
+
+从 v0.2.3 起，GitHub 正式版支持**应用内一键升级**，并默认开启侧栏左下角的 **L4 Code 新版提醒**：
+
+- **一键下载、验签并自动重启更新**：应用内更新校验维护者离线 Ed25519 签名的 `release.json` 清单与完整 SHA-256，使用系统代理网络栈；在确认安装目录安全、试运行新版通过后再由独立更新接力程序原子替换并自动重启。若新版未通过早期启动确认则自动回滚，文件被占用时列出占用进程并原样保留旧版。
+- **不打断运行中的本机任务**：新版本暂存完成后，若无本机运行中任务则 5 秒倒计时重启（可取消）；若有任务在跑则等待任务归零后再自动重启。
+- **侧栏左下角默认提醒**：每 6 小时后台静默检查一次（失败静默），支持忽略该版本、明天提醒或在「设置 → 关于」关闭自动检查。
+- **侧栏整理增强**：最近会话排除已置顶项，两区标题显示全区待处理和完成未读数量并支持点击直达；悬停最近会话可点「×」单条移除或顶部「清空所有」，5 秒内可撤销；置顶项目名后常显实心图钉，项目拖拽排序经过标题、展开会话和行间空隙时持续标出插入线并支持跨区置顶/取消置顶。
+- **出口 IP 纯净度升级**：Codex 与 Claude Code 探测官方域名，Gemini 交叉比对两站给出参考分，国产、本地及未适配中转隐藏并停测；接入 IPOK 四站并发查询同一 IP，显示有效评分均值与明细。
+
+**升级说明**　v0.2.0–v0.2.2 尚无一键替换逻辑，需要最后手动升级一次到 v0.2.3（建议 Windows 用户将程序解压到固定独立目录，如 `%LOCALAPPDATA%\Programs\L4 Code\`）。升级到 v0.2.3 之后，后续新版本即可在侧栏提醒或「设置 → 关于」里点一下完成更新。
+
+## One-click in-app updates, sidebar update alerts & sidebar/IP improvements
+
+Starting with v0.2.3, GitHub release builds support **one-click in-app upgrades** and enable **sidebar L4 Code update alerts** by default:
+
+- **Signed, atomic self-update**: In-app updates verify an offline Ed25519-signed `release.json` manifest and full SHA-256 through Electron's system-proxy network stack. All verification, staging and `--version` trial checks finish before quitting; a detached native helper swaps the installation atomically and automatically rolls back if the new build fails early startup.
+- **Safe around active local tasks**: After staging, L4 Code starts a cancellable 5-second restart countdown when idle, or waits automatically until running local tasks finish.
+- **Default-on sidebar update alerts**: Silently checks GitHub every 6 hours in the background with one-click update, snooze, dismiss, and an opt-out switch in Settings → About.
+- **Sidebar refinements**: Recents excludes pinned threads; both sections show total pending and unread counts with click-to-jump; hover `×` or section Clear removes recent items with 5-second undo; pinned projects show a persistent pin icon and continuous drag-and-drop insertion cues across sections.
+- **Four-service IP reputation**: Codex and Claude Code probe their official endpoints, Gemini cross-checks ChatGPT and Claude as references, and unsupported providers stay hidden. Four services (including IPOK) are queried in parallel for the mean score and breakdown.
+
+**Upgrading**　Users on v0.2.0–v0.2.2 need one final manual upgrade to v0.2.3 (on Windows, extract to a fixed dedicated folder such as `%LOCALAPPDATA%\Programs\L4 Code\`). From v0.2.3 onward, future releases update with a single click inside the app.
+
+[完整变更 / Full changelog](https://github.com/linping404/l4code/compare/v0.2.2...v0.2.3)
+
 # v0.2.2
 
 [中文版](https://github.com/linping404/l4code/blob/v0.2.2/README.md) · [English guide](https://github.com/linping404/l4code/blob/v0.2.2/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.2/PRIVACY.md)

@@ -1,4 +1,4 @@
-#requires -Version 7.2
+﻿#requires -Version 7.2
 [CmdletBinding()]
 param(
     [string]$Upstream = 'https://github.com/pingdotgg/t3code.git',
@@ -89,6 +89,7 @@ try {
     $stem = "L4-Code-$version-$platform-$arch"
     if ($IsWindows) {
         Invoke-BuildStep cargo @('build','--locked','--release','--manifest-path','native/resource-monitor/Cargo.toml')
+        Invoke-BuildStep cargo @('build','--locked','--release','--manifest-path','native/l4-update-helper/Cargo.toml')
         Invoke-BuildStep pwsh @('-NoProfile','-File',"$PSScriptRoot/Build-TaskbarBadge.ps1",'-OutputDirectory',"$source/apps/desktop/dist-electron",'-SourceRoot',$source)
         Invoke-BuildStep node @("$PSScriptRoot/Package.mjs",$source,$artifacts)
         [IO.Compression.ZipFile]::CreateFromDirectory("$artifacts/L4 Code", "$artifacts/$stem.zip", [IO.Compression.CompressionLevel]::Optimal, $true)

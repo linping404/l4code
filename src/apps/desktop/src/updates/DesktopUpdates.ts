@@ -12,7 +12,8 @@ import {
   type L4UpdateState,
 } from "@t3tools/contracts";
 import * as Electron from "electron";
-import { l4Target, makeL4Updater } from "./L4Updates.ts";
+import { collectL4InstallFacts, resolveL4InstallMode } from "./L4InstallMode.ts";
+import { l4Target, makeL4UpdaterController } from "./L4Updates.ts";
 import { DIY_APP_ID } from "@t3tools/shared/diyBranding";
 import { errorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";
@@ -1394,19 +1395,95 @@ export const make = Effect.gen(function* () {
     );
   });
 
-  return DesktopUpdates.of({
-    ...(isDiy && policy.mode !== "off" && policy.feedUrl === undefined
-      ? {
-          l4Update: makeL4Updater(
-            l4Target(environment.platform, environment.runtimeInfo.hostArch, isDebPackage),
-            {
-              downloads: () => Electron.app.getPath("downloads"),
-              reveal: (file) => Electron.shell.showItemInFolder(file),
-              open: (file) => Electron.shell.openPath(file),
+  const l4Services = yield* Effect.context<never>();
+  const l4FeedOverride = Option.getOrUndefined(config.l4UpdateFeed);
+  const l4Controller =
+    isDiy && policy.mode !== "off" && policy.feedUrl === undefined
+      ? makeL4UpdaterController(
+          l4Target(environment.platform, environment.runtimeInfo.hostArch, isDebPackage),
+          {
+            platform: environment.platform,
+            arch: environment.runtimeInfo.hostArch,
+            resourcesPath: environment.resourcesPath,
+            stateDir: environment.stateDir,
+            ...(l4FeedOverride ? { feedOverride: l4FeedOverride } : {}),
+            disableAutoCheck: config.l4DisableUpdateCheck,
+            downloads: () => {
+              try {
+                return Electron.app.getPath("downloads");
+              } catch {
+                return environment.path.join(environment.stateDir, "l4-update-downloads");
+              }
             },
-          ),
-        }
-      : {}),
+            reveal: (file) => Electron.shell.showItemInFolder(file),
+            open: (file) => Electron.shell.openPath(file),
+            quit: () => Electron.app.quit(),
+            relaunch: () => {
+              Electron.app.relaunch();
+              Electron.app.quit();
+            },
+            relaunchAppImage: (appImagePath) => {
+              Electron.app.relaunch({
+                execPath: "/bin/bash",
+                args: [
+                  "-p",
+                  "-c",
+                  ElectronUpdater.CLOSE_INHERITED_FDS_THEN_EXEC,
+                  "l4code",
+                  appImagePath,
+                ],
+              });
+              Electron.app.quit();
+            },
+            moveToApplications: async () =>
+              typeof Electron.app?.moveToApplicationsFolder === "function"
+                ? Electron.app.moveToApplicationsFolder()
+                : false,
+            isQuitting: () => Effect.runSyncWith(l4Services)(Ref.get(desktopState.quitting)),
+            broadcast: (next) => {
+              void Effect.runPromiseWith(l4Services)(
+                electronWindow
+                  .sendAll(IpcChannels.L4_UPDATE_STATE_CHANNEL, next)
+                  .pipe(Effect.ignore),
+              );
+            },
+            detectInstallDecision: async () => {
+              const target = l4Target(
+                environment.platform,
+                environment.runtimeInfo.hostArch,
+                isDebPackage,
+              );
+              const safePath = (name: "desktop" | "downloads" | "documents" | "userData") => {
+                try {
+                  return Electron.app.getPath(name);
+                } catch {
+                  return "";
+                }
+              };
+              const facts = await collectL4InstallFacts({
+                platform: environment.platform,
+                target,
+                isPackaged: environment.isPackaged,
+                isDefaultApp: Boolean(process.defaultApp),
+                execPath: process.execPath,
+                resourcesPath: environment.resourcesPath,
+                stateDir: environment.stateDir,
+                userDataDir: safePath("userData"),
+                baseDir: environment.baseDir,
+                specialDirs: [safePath("desktop"), safePath("downloads"), safePath("documents")],
+                isInApplicationsFolder:
+                  typeof Electron.app?.isInApplicationsFolder === "function"
+                    ? Electron.app.isInApplicationsFolder()
+                    : false,
+              });
+              return resolveL4InstallMode(facts);
+            },
+          },
+        )
+      : undefined;
+
+  return DesktopUpdates.of({
+    ...(l4Controller ? { l4Update: l4Controller.handle } : {}),
     getState: Ref.get(updateStateRef),
     isActionActive: activeUpdateAction.pipe(Effect.map(Option.isSome)),
     isInstallActive: activeUpdateAction.pipe(
@@ -1428,6 +1505,24 @@ export const make = Effect.gen(function* () {
         const settings = yield* desktopSettings.get;
         yield* Ref.set(desktopState.canInstallUpdates, false);
         yield* setState(yield* baseUpdateState(settings.updateChannel, diyUpdatesDisabled));
+        if (l4Controller) {
+          yield* Effect.acquireRelease(
+            Effect.sync(() => {
+              const onBeforeQuit = () => l4Controller.beforeQuit();
+              Electron.app?.on?.("before-quit", onBeforeQuit);
+              void l4Controller.start();
+              return onBeforeQuit;
+            }),
+            (onBeforeQuit) =>
+              Effect.sync(() => {
+                Electron.app?.removeListener?.("before-quit", onBeforeQuit);
+                l4Controller.dispose();
+              }),
+          );
+          yield* powerMonitor.onSimpleEvent("resume", () => {
+            l4Controller.onResume();
+          });
+        }
         return;
       }
       const context = yield* Effect.context<never>();

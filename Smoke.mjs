@@ -84,6 +84,7 @@ function makeEnvironment(work) {
   }
   env.T3CODE_TELEMETRY_ENABLED = "false";
   env.T3CODE_DISABLE_AUTO_UPDATE = "true";
+  env.L4CODE_DISABLE_UPDATE_CHECK = "1";
   return env;
 }
 
@@ -205,13 +206,15 @@ async function checkApplication(work, env, restart) {
     step = "打开合成的旧会话";
     await page.locator("li[data-thread-item]", { hasText: "Release launch check" }).first().click();
     await page.getByText("The release opens and shows this thread.", { exact: true }).first().waitFor();
-    step = "检查 L4 更新入口和包格式";
+    step = "检查 L4 更新入口、模式和包格式";
     const update = await page.evaluate(() => window.desktopBridge.l4Update({ action: "status" }));
     assert.equal(update.status, "idle");
     const deb = fs.existsSync(path.join(resources, "package-type")) &&
       fs.readFileSync(path.join(resources, "package-type"), "utf8").trim() === "deb";
     assert.equal(update.format, platform === "win32" ? "zip" : platform === "darwin" ? "dmg" : deb ? "deb" : "AppImage");
     if (platform === "linux" && executable.includes("/deb/")) assert.equal(update.format, "deb");
+    assert.equal(update.mode, platform === "win32" ? "self" : "manual");
+    assert.equal(update.autoCheck, true);
     step = "打开项目便签";
     const note = page.locator("button[data-sidebar-action-for]")
       .filter({ has: page.locator("svg.lucide-sticky-note") }).first();

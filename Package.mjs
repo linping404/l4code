@@ -124,10 +124,35 @@ const badge = path.join(desktopDist, "L4TaskbarBadge.dll");
 if (fs.existsSync(badge)) copy(badge, path.join(resources, "L4TaskbarBadge.dll"));
 const monitor = "t3-resource-monitor.exe";
 copy(path.join(source, "native/resource-monitor/target/release", monitor), path.join(resources, "resource-monitor", monitor));
+const helper = "l4-update-helper.exe";
+copy(path.join(source, "native/l4-update-helper/target/release", helper), path.join(resources, "l4-update-helper", helper));
 copy(path.join(source, "LICENSE"), path.join(build, "LICENSE.txt"));
 copy(path.join(source, "third-party-licenses/onnxruntime-node-1.31.1.txt"), path.join(resources, "LICENSE.onnxruntime.txt"));
 copy(path.join(import.meta.dirname, "NOTICE.md"), path.join(build, "NOTICE.md"));
-for (const file of ["app.asar", "server.asar", "icon.ico", "node_modules/@cursor/sdk-win32-x64/bin/rg.exe"]) {
+const manifestFiles = [];
+for (const entry of fs.readdirSync(build, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile()) continue;
+  const rel = path.relative(build, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/");
+  manifestFiles.push(rel);
+}
+manifestFiles.push("resources/l4-install.json");
+manifestFiles.sort();
+const topLevelEntries = fs.readdirSync(build).sort();
+makeJson(path.join(resources, "l4-install.json"), {
+  schemaVersion: 1,
+  productName,
+  version,
+  topLevelEntries,
+  manifestFiles,
+});
+for (const file of [
+  "app.asar",
+  "server.asar",
+  "icon.ico",
+  "l4-install.json",
+  "l4-update-helper/l4-update-helper.exe",
+  "node_modules/@cursor/sdk-win32-x64/bin/rg.exe",
+]) {
   fs.accessSync(path.join(resources, file));
 }
 // 在生成压缩包前检查构建机路径，兼顾 JavaScript 转义和 Windows 宽字符。

@@ -1,5 +1,6 @@
 import {
   AgentToolsListError,
+  providerIpTarget,
   GitCommandError,
   OrchestrationDispatchCommandError,
 } from "@t3tools/contracts";
@@ -3412,6 +3413,13 @@ export const layerWsRpc = (
               }),
             ),
           ),
+        [WS_METHODS.serverCheckProviderIp]: Effect.fnUntraced(function* (input) {
+          const instance = yield* providerInstances.getInstance(input.instanceId);
+          if (!instance?.enabled || !instance.checkIpReputation) return null;
+          const provider = yield* instance.snapshot.getSnapshot;
+          if (providerIpTarget(provider, input.model) !== input.target) return null;
+          return yield* instance.checkIpReputation(input.target);
+        }),
         [WS_METHODS.serverRefreshProviders]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(function* (input) {

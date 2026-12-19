@@ -1,9 +1,17 @@
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+import { useUiStateStore } from "../../uiStateStore";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ListXIcon } from "lucide-react";
-import { T } from "gt-react";
+import { CircleAlertIcon, CircleCheckIcon, ListXIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
 import { type ReactNode, useLayoutEffect, useState } from "react";
 import { cn } from "~/lib/utils";
 import {
@@ -143,7 +151,63 @@ export function SidebarClearPinsButton(props: {
   );
 }
 
+type ShelfSummary = {
+  threads: readonly EnvironmentThreadShell[];
+  onOpen: (ref: ReturnType<typeof scopeThreadRef>) => void;
+};
+
+function ShelfStatusButtons({ threads, onOpen, shelf }: ShelfSummary & { shelf: string }) {
+  const gt = useGT();
+  const visits = useUiStateStore((state) => state.threadLastVisitedAtById);
+  const attention: EnvironmentThreadShell[] = [];
+  const unread: EnvironmentThreadShell[] = [];
+  for (const thread of threads) {
+    const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, visits[key]);
+    const status = resolveThreadListRowStatus({ ...thread, lastVisitedAt });
+    if (status === "approval" || status === "input") attention.push(thread);
+    else if (
+      status === "ready" &&
+      hasUnseenCompletion({ latestRun: thread.latestRun, lastVisitedAt })
+    )
+      unread.push(thread);
+  }
+  const button = (rows: EnvironmentThreadShell[], label: string, strong: boolean) => {
+    const first = rows[0];
+    if (!first) return null;
+    const Icon = strong ? CircleAlertIcon : CircleCheckIcon;
+    return (
+      <SharedTooltipTrigger
+        label={label}
+        render={
+          <button
+            type="button"
+            data-sidebar-action-for={`shelf:${shelf}`}
+            data-testid={`sidebar-${shelf}-${strong ? "attention" : "unread"}`}
+            aria-label={`${label} ${rows.length}`}
+            className={cn(
+              "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-xs tabular-nums hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
+              strong ? "text-warning-foreground" : "text-success-foreground",
+            )}
+            onClick={() => onOpen(scopeThreadRef(first.environmentId, first.id))}
+          />
+        }
+      >
+        <Icon aria-hidden className="size-3.5" />
+        {rows.length}
+      </SharedTooltipTrigger>
+    );
+  };
+  return (
+    <>
+      {button(attention, gt`Waiting for approval or input`, true)}
+      {button(unread, gt`Unread completions`, false)}
+    </>
+  );
+}
+
 export function SidebarSectionHeader(props: {
+  summary?: ShelfSummary;
   marker:
     | "recent-header"
     | "pinned-header"
@@ -171,10 +235,20 @@ export function SidebarSectionHeader(props: {
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+        accessory={
+          props.summary ? true : <span className="font-normal tabular-nums">{props.count}</span>
+        }
       >
         {props.label}
       </CollapsibleSectionHeader>
+      {props.summary && (
+        <>
+          <ShelfStatusButtons {...props.summary} shelf={shelf} />
+          <span className="px-2 text-xs text-sidebar-muted-foreground tabular-nums">
+            {props.count}
+          </span>
+        </>
+      )}
       {props.action}
     </>
   );

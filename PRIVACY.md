@@ -13,7 +13,7 @@
 - 提示词增强默认为手动。点击双星后会把草稿正文及最多四条近期提示词发给增强模型。启用自动模式后，停笔即可触发，**即使你还没有发送草稿**。默认等待 3 秒，处理最多 4,000 个字符。草稿附件和引用原文不随增强请求发送。自动模式可能在编辑期间预先连接模型服务。
 - AI 整理会话主题和自动更新标题在新安装时默认开启，升级保留原设置。开启话题整理后，服务端会将话题列表与近期消息片段交给模型。打开自动标题更新后，话题变化时可能额外请求模型。可在会话设置中关闭这些功能。额外请求可能消耗额度。
 
-**其他网络连接**　产品使用分析和中继追踪默认关闭。应用和智能体工具仍可能联网获取模型清单、提供方状态或版本信息。打开「关于」会向 GitHub 查询官方版版本。点击「检查更新」会向 GitHub 查询 L4 Code 正式版，确认下载后从 GitHub 获取对应安装包，校验在本机完成。不会向 GitHub 发送会话、草稿或项目内容。官方版后台更新提醒与 IP 检测默认关闭。手动查询或开启自动 IP 检测时，第三方检测服务可以看到发起请求的公网 IP。连接外部仓库、服务或远程环境时，相关服务会收到完成操作所需的请求。
+**其他网络连接**　产品使用分析和中继追踪默认关闭。应用和智能体工具仍可能联网获取模型清单、提供方状态或版本信息。打开「关于」会向 GitHub 查询官方版版本。正式打包版默认每 6 小时匿名向 GitHub 检查一次 L4 Code 新版本（不发送凭据、Cookie、会话、草稿或项目内容），可在「设置 → 关于」关闭。确认更新后，应用会验证维护者离线 Ed25519 签名清单与安装包 SHA-256，校验在本机完成。官方版后台更新提醒与 IP 检测默认关闭。手动查询或开启自动 IP 检测时，模型所在环境会访问支持的模型服务域名。Gemini 会同时访问 ChatGPT 和 Claude 的域名来估算出口，两站地址不一致时不评分。评分时将同一个完整出口 IP 同时提交给 IPfastcheck、IPQuery、ips.al 和 [IPOK](https://ipok.io/)。评分站也可看到连接它的公网 IP。连接外部仓库、服务或远程环境时，相关服务会收到完成操作所需的请求。
 
 **公开反馈**　[GitHub Issues](https://github.com/linping404/l4code/issues) 对公众可见。提交前请去除令牌、用户名、个人路径、会话和私有代码。
 
@@ -31,6 +31,6 @@ Prompt enhancement starts in manual mode. Clicking the stars sends draft text an
 
 AI conversation topics and automatic title updates are on by default for new installations. Upgrades keep your previous choices. Topics send the topic list and recent excerpts for classification. When enabled, title reviews can make additional requests as the topic changes. You can turn these features off in thread settings. Extra requests may use your quota.
 
-Product analytics and relay tracing are off by default. Model catalogs, provider status and version checks may still use the network. About checks GitHub for the upstream version. Choosing Check for updates queries GitHub for the latest L4 Code release. If you choose to download, GitHub serves the package and the app verifies it locally. These requests exclude threads, drafts and project contents. Background upstream notifications and IP reputation checks are off by default. Running an IP check exposes your public IP to the third-party service. External repositories, remote environments and integrations receive requests necessary for the actions you take.
+Product analytics and relay tracing are off by default. Model catalogs, provider status and version checks may still use the network. About checks GitHub for the upstream version. Packaged builds check GitHub anonymously every 6 hours for new L4 Code releases (without cookies, credentials, threads, drafts or project contents); you can disable this in Settings → About. When you choose to update, the app verifies the offline Ed25519-signed manifest and package SHA-256 locally. Background upstream notifications and IP reputation checks are off by default. IP checks contact supported model domains from the provider’s environment. Gemini estimates use the ChatGPT and Claude domains and skip scoring if their addresses differ. Scoring sends the same public IP to IPfastcheck, IPQuery, ips.al and [IPOK](https://ipok.io/) in parallel. These services also see the IP connecting to them. External repositories, remote environments and integrations receive requests necessary for the actions you take.
 
 [GitHub issues](https://github.com/linping404/l4code/issues) are public. Remove credentials, personal details, paths, conversations and private code before posting.

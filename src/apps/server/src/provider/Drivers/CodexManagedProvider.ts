@@ -11,6 +11,7 @@ import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
 import { ChildProcessSpawner } from "effect/process";
+import { makeProviderIpCheck } from "../providerIpCheck.ts";
 import { makeCodexTextGeneration } from "../../textGeneration/CodexTextGeneration.ts";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import { chatGptModels } from "../CodexChatGptModels.ts";
@@ -43,11 +44,12 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
   const path = yield* Path.Path;
   const host = yield* ProviderHost.ProviderHost;
   const providerScope = yield* Scope.Scope;
+  const processEnv = yield* mergeProviderInstanceEnvironment(input.environment);
   const runtime = yield* makeCodexManagedRuntime({
     instanceId,
     enabled,
     config,
-    environment: yield* mergeProviderInstanceEnvironment(input.environment),
+    environment: processEnv,
   });
   const continuationIdentity = codexContinuationIdentity(runtime.homeLayout);
   const stamp = withInstanceIdentity({
@@ -157,7 +159,10 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
       Effect.map((draft) =>
         stamp({
           ...draft,
-          auth: managedAuth,
+          auth: {
+            ...managedAuth,
+            ...(draft.auth.ipCheckHost ? { ipCheckHost: draft.auth.ipCheckHost } : {}),
+          },
           version: draft.version ?? executable.value.version,
           usageLimits,
           models: draft.models.map((model) => ({
@@ -307,6 +312,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     accentColor,
     enabled,
     snapshot,
+    checkIpReputation: makeProviderIpCheck(processEnv),
     orchestrationAdapter,
     textGeneration,
     investigatesCheckout: true,

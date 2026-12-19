@@ -2,9 +2,9 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupIconFallbacks } from "@t3tools/client-runtime/state/project-grouping";
 import type { ContextMenuSource } from "@t3tools/contracts";
-import { ChevronDownIcon, PlusIcon } from "lucide-react";
+import { ChevronDownIcon, PinIcon, PlusIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { memo, useRef, useState } from "react";
+import { type DragEvent, memo, type ReactNode, useRef, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
@@ -33,10 +33,6 @@ const FOLDER_DOT_LABEL = {
   working: msg({ context: "project folder status, read after its name" })`, working`,
 } as const;
 
-function folderSection(group: SidebarProjectSnapshot) {
-  return group.archived ? "archived" : group.pinned ? "pinned" : "open";
-}
-
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
 export function sidebarFolderRowId(projectKey: string) {
   return `folder:${projectKey}`;
@@ -53,7 +49,10 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   hiddenThreads: readonly EnvironmentThreadShell[];
   onDragProject: ((key: string | null) => void) | undefined;
   draggedProject: SidebarProjectSnapshot | undefined;
-  onDropProject: (group: SidebarProjectSnapshot) => void;
+  canChangePin: boolean;
+  dropAfter: boolean;
+  children: ReactNode;
+  onDropProject: (group: SidebarProjectSnapshot) => Promise<void>;
   onToggle: (group: SidebarProjectSnapshot) => void;
   onNewThread: (group: SidebarProjectSnapshot) => void;
   onContextMenu: (
@@ -65,16 +64,25 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   const gt = useGT();
   const m = useMessages();
   const { group, collapsed, hiddenThreads } = props;
-  const [dragOver, setDragOver] = useState(false);
+  const [edge, setEdge] = useState<"before" | "after" | null>(null);
+  const row = useRef<HTMLLIElement>(null);
   const draggable = !!props.onDragProject && !group.isScratch;
+  const changesPin = !group.archived && props.draggedProject?.pinned !== group.pinned;
   const canDrop =
     draggable &&
     props.draggedProject &&
-    props.draggedProject !== group &&
-    folderSection(props.draggedProject) === folderSection(group);
-  if (dragOver && !canDrop) setDragOver(false);
+    props.draggedProject.archived === group.archived &&
+    (!changesPin || props.canChangePin);
+  if (edge && !canDrop) setEdge(null);
+  function previewDrop(event: DragEvent<HTMLLIElement>) {
+    if (!canDrop || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    const header = props.draggedProject === group ? row.current?.getBoundingClientRect() : null;
+    const after = header ? event.clientY >= header.top + header.height / 2 : props.dropAfter;
+    setEdge(after ? "after" : "before");
+  }
   const rowId = sidebarFolderRowId(group.projectKey);
-  const row = useRef<HTMLLIElement>(null);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const hasHiddenThreads = hiddenThreads.length > 0;
   const dot = hasHiddenThreads
@@ -91,11 +99,11 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
       )
     : null;
   const hasCount = collapsed && hiddenThreads.length > 0;
-  return (
+  const header = (
     <li
       ref={row}
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-1 list-none first:mt-0"
+      className="group/project-folder relative list-none"
     >
       <button
         type="button"
@@ -109,27 +117,6 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           props.onDragProject?.(group.projectKey);
         }}
         onDragEnd={() => props.onDragProject?.(null)}
-        onDragOver={(event) => {
-          if (!canDrop || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "move";
-          setDragOver(true);
-        }}
-        onDragLeave={(event) => {
-          if (
-            event.relatedTarget instanceof Node &&
-            event.currentTarget.contains(event.relatedTarget)
-          )
-            return;
-          setDragOver(false);
-        }}
-        onDrop={(event) => {
-          if (!canDrop || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
-          event.preventDefault();
-          setDragOver(false);
-          props.onDropProject(group);
-        }}
-        data-thread-move-over={dragOver ? "" : undefined}
         onClick={() => props.onToggle(group)}
         onContextMenu={(event) => {
           event.preventDefault();
@@ -146,11 +133,25 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           fallbackProjects={groupIconFallbacks(group.memberProjects, group)}
           className="pointer-events-none size-4 shrink-0"
         />
-        <span
-          className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90"
-          dir={textDirection(group.displayName)}
-        >
-          {group.displayName}
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <span
+            className="truncate text-sm font-medium text-sidebar-foreground/90"
+            dir={textDirection(group.displayName)}
+          >
+            {group.displayName}
+          </span>
+          {group.pinned ? (
+            <SharedTooltipTrigger
+              render={<span className="inline-flex shrink-0" />}
+              label={gt`Pinned`}
+            >
+              <PinIcon
+                role="img"
+                aria-label={gt`Pinned`}
+                className="size-3 fill-current text-sidebar-muted-foreground"
+              />
+            </SharedTooltipTrigger>
+          ) : null}
         </span>
         {dot ? (
           <span className={cn("size-1.5 shrink-0 rounded-full", FOLDER_DOT_CLASS_NAME[dot])}>
@@ -208,6 +209,63 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
           <PlusIcon aria-hidden />
         </SharedTooltipTrigger>
       </span>
+    </li>
+  );
+  const indicator =
+    edge && canDrop ? (
+      <li
+        aria-hidden
+        data-testid="sidebar-project-insertion"
+        className="pointer-events-none relative z-10 mx-2 -mb-px h-0 list-none"
+      >
+        <span
+          className={cn(
+            "absolute inset-x-0 h-0.5 rounded-full bg-primary before:absolute before:top-1/2 before:size-1.5 before:-translate-y-1/2 before:rounded-full before:bg-primary",
+            edge === "after" ? "top-px" : "-top-[3px]",
+          )}
+        >
+          {changesPin ? (
+            <span className="absolute right-0 top-1/2 -translate-y-1/2 rounded bg-primary px-1.5 py-0.5 text-xs font-medium text-primary-foreground">
+              {group.pinned ? gt`Pin project` : gt`Unpin project`}
+            </span>
+          ) : null}
+        </span>
+      </li>
+    ) : null;
+  return (
+    <li
+      className={cn(
+        "relative mt-1 list-none first:mt-0",
+        // 向插入侧延伸到组间空隙。命中区要在标题下层，否则 Chromium 会取消刚开始的拖动。
+        canDrop && "before:absolute before:inset-y-0 before:-inset-x-1",
+        canDrop && !props.dropAfter && "before:-top-[calc(var(--spacing)+1px)]",
+        canDrop &&
+          (props.dropAfter || props.draggedProject === group) &&
+          "before:-bottom-[calc(var(--spacing)+1px)]",
+      )}
+      onDragEnter={previewDrop}
+      onDragOver={previewDrop}
+      onDragLeave={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        )
+          return;
+        setEdge(null);
+      }}
+      onDrop={(event) => {
+        if (!canDrop || !event.dataTransfer.types.includes(PROJECT_DRAG_TYPE)) return;
+        event.preventDefault();
+        setEdge(null);
+        void props.onDropProject(group);
+      }}
+    >
+      <ul role="presentation" className="relative flex min-w-0 flex-col gap-px">
+        {edge === "before" && indicator}
+        {header}
+        {props.children}
+        {edge === "after" && indicator}
+      </ul>
     </li>
   );
 });

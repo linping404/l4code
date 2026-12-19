@@ -41,6 +41,7 @@ import { IssueGlyph } from "../issue/issuePresentation";
 import { isSidebarUtilityPage, useNavigateToMainApp } from "./mainAppLocation";
 import { SidebarThreadUndoNotice } from "./SidebarThreadUndoNotice";
 import { SidebarIpReputation } from "./SidebarIpReputation";
+import { L4UpdateNotice } from "../L4UpdateNotice";
 import { UpstreamNotice } from "../UpstreamRelease";
 import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
@@ -330,6 +331,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
       <div className="-mb-1 flex flex-col gap-2 empty:hidden">
         <SidebarHostPressureWarning />
+        {IS_DIY_DESKTOP ? <L4UpdateNotice /> : null}
         {IS_DIY_DESKTOP ? <UpstreamNotice /> : null}
         <SidebarProviderUpdatePill />
         <SidebarUpdateArchitectureWarning />

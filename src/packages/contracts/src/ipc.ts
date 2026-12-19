@@ -1123,9 +1123,46 @@ export const DesktopAppleSpeechTranscribeInputSchema = Schema.Struct({
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const L4UpdateMode = Schema.Literals(["dev", "self", "manual", "unsupported"]);
+export type L4UpdateMode = typeof L4UpdateMode.Type;
+
+export const L4UpdateModeReason = Schema.Literals([
+  "",
+  "dev-build",
+  "missing-manifest",
+  "foreign-files",
+  "protected-dir",
+  "read-only",
+  "symlink",
+  "onedrive",
+  "translocated",
+  "disk-image",
+  "uninstalled-deb",
+  "no-polkit",
+  "unverified-appimage",
+  "missing-helper",
+  "unsupported-platform",
+]);
+export type L4UpdateModeReason = typeof L4UpdateModeReason.Type;
+
 export const L4UpdateRequest = Schema.Struct({
-  action: Schema.Literals(["status", "check", "download", "cancel", "open"]),
+  action: Schema.Literals([
+    "status",
+    "check",
+    "download",
+    "install",
+    "commit",
+    "cancel",
+    "open",
+    "dismiss",
+    "snooze",
+    "clearNotice",
+    "setAutoCheck",
+    "moveToApplications",
+  ]),
   version: Schema.optional(Schema.String),
+  enabled: Schema.optional(Schema.Boolean),
+  snoozeMs: Schema.optional(Schema.Number),
 });
 export type L4UpdateRequest = typeof L4UpdateRequest.Type;
 export const L4UpdateState = Schema.Struct({
@@ -1135,19 +1172,41 @@ export const L4UpdateState = Schema.Struct({
     "current",
     "available",
     "downloading",
+    "preparing",
+    "staged",
     "ready",
+    "restarting",
     "error",
     "disabled",
   ]),
   version: Schema.String,
   format: Schema.Literals(["zip", "dmg", "AppImage", "deb", ""]),
   percent: Schema.Number,
-  error: Schema.Literals(["", "check", "download", "verify", "open", "unsupported"]),
+  error: Schema.Literals([
+    "",
+    "check",
+    "download",
+    "verify",
+    "prepare",
+    "open",
+    "locked",
+    "auth-cancelled",
+    "rolled-back",
+    "unsupported",
+  ]),
+  mode: L4UpdateMode,
+  modeReason: L4UpdateModeReason,
+  autoCheck: Schema.Boolean,
+  dismissedVersion: Schema.String,
+  snoozeUntil: Schema.Number,
+  canMoveToApplications: Schema.Boolean,
+  detail: Schema.String,
 });
 export type L4UpdateState = typeof L4UpdateState.Type;
 
 export interface DesktopBridge {
   l4Update?: (request: L4UpdateRequest) => Promise<L4UpdateState>;
+  onL4UpdateState?: (listener: (state: L4UpdateState) => void) => () => void;
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
   chooseCustomFrontend?: () => Promise<void>;

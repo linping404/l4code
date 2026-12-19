@@ -28,6 +28,7 @@ import {
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
 import { AsyncResult } from "effect/reactivity";
+import * as Cause from "effect/Cause";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
@@ -38,6 +39,7 @@ import { DraftId, useComposerDraftStore } from "../composerDraftStore";
 import { makeThreadFixture } from "../test-fixtures";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useNowMinute } from "../hooks/useNowMinute";
+import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import {
   __setClientSettingsForTests,
   getClientSettings,
@@ -77,6 +79,7 @@ vi.mock("../state/entities", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
+vi.mock("../hooks/useProjectGroupUpdate", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
 vi.mock("../state/session", { spy: true });
@@ -326,7 +329,10 @@ it("默认拖动项目标题连同会话一起排序，无项目固定在末尾�
   const first = project("drag-a");
   const last = project("drag-b");
   vi.mocked(useProjects).mockReturnValue([{ ...project("scratch"), isScratch: true }, first, last]);
-  vi.mocked(useQuietThreadShells).mockReturnValue([threadShell(first.id, 0)]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    threadShell(first.id, 0),
+    threadShell(last.id, 1),
+  ]);
   await using screen = await render(
     <SidebarProvider>
       <div className="flex h-150 w-64 flex-col">
@@ -339,7 +345,41 @@ it("默认拖动项目标题连同会话一起排序，无项目固定在末尾�
   const b = screen.getByText("drag-b");
   await expect.element(headings.first().getByText("drag-a")).toBeVisible();
   expect(headings.last().element().querySelector("button")!.draggable).toBe(false);
-  await userEvent.dragAndDrop(a, b);
+  const insertion = screen.getByTestId("sidebar-project-insertion");
+  const preview = async (source: Element, target: Element) => {
+    const dataTransfer = new DataTransfer();
+    const drag = (element: Element, type: string) =>
+      act(() => {
+        element.dispatchEvent(
+          new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer }),
+        );
+      });
+    await drag(source, "dragstart");
+    const { left, top } = source.getBoundingClientRect();
+    expect(document.elementFromPoint(left + 2, top + 2)?.closest("button")).toBe(
+      source.closest("button"),
+    );
+    await drag(target, "dragenter");
+    expect(target.closest("[data-thread-move-over]")).toBeNull();
+    const { previousElementSibling, nextElementSibling } = insertion.element();
+    const line = insertion.element().firstElementChild!.getBoundingClientRect();
+    const gap = document.elementFromPoint(line.left + 8, line.top + 1)!;
+    const over = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer });
+    await act(() => {
+      gap.dispatchEvent(over);
+    });
+    expect(over.defaultPrevented).toBe(true);
+    await drag(source, "dragend");
+    expect(insertion.query()).toBeNull();
+    return { previousElementSibling, nextElementSibling };
+  };
+  const aThread = screen.getByText("Thread 0");
+  const bThread = screen.getByText("Thread 1");
+  const after = await preview(a.element(), bThread.element());
+  expect(after.previousElementSibling?.textContent).toContain("Thread 1");
+  const before = await preview(b.element(), aThread.element());
+  expect(before.nextElementSibling).toBe(headings.first().element());
+  await userEvent.dragAndDrop(a, bThread);
   await expect.element(headings.first().getByText("drag-b")).toBeVisible();
   await expect.element(headings.nth(1).getByText("drag-a")).toBeVisible();
   expect(headings.nth(1).element().nextElementSibling?.textContent).toContain("Thread 0");
@@ -349,6 +389,61 @@ it("默认拖动项目标题连同会话一起排序，无项目固定在末尾�
     persistClientSettingsPatch({ sidebarProjectSortOrder: "updated_at" }, async () => {}),
   );
   expect(a.element().closest("button")!.draggable).toBe(false);
+});
+
+it("向下拖动置顶项目跨过普通项目，取消置顶成功后才按显示顺序保存", async () => {
+  await using _viewport = await useDesktopViewport();
+  using stack = new DisposableStack();
+  const previous = getClientSettings();
+  const previousOrder = useUiStateStore.getState().projectOrder;
+  stack.defer(() => {
+    __setClientSettingsForTests(previous);
+    useUiStateStore.setState({ projectOrder: previousOrder });
+    vi.mocked(useProjectPin).mockRestore();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+  });
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+  const pinned = { ...project("pinned-from"), pinnedAt: "2026-01-01T00:00:00.000Z" };
+  const target = project("open-to");
+  const setPinned = vi
+    .fn()
+    .mockResolvedValueOnce(AsyncResult.failure(Cause.interrupt()))
+    .mockResolvedValue(AsyncResult.success(undefined));
+  vi.mocked(useProjectPin).mockReturnValue({
+    canPinProjectGroup: () => true,
+    setProjectGroupPinned: setPinned,
+    toggleProjectGroupPin: vi.fn(),
+  });
+  vi.mocked(useProjects).mockReturnValue([target, project("other"), pinned]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    ...Array.from({ length: 4 }, (_, i) => threadShell(pinned.id, i)),
+    threadShell(target.id, 4),
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <div className="flex h-150 w-64 flex-col">
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </div>
+    </SidebarProvider>,
+  );
+  const source = screen.getByText("pinned-from");
+  const destination = screen.getByText("Thread 4");
+  const folders = screen.getByTestId("sidebar-project-folder");
+  await expect.element(folders.first().getByText("pinned-from")).toBeVisible();
+  await expect.element(folders.first().getByRole("img", { name: "Pinned" })).toBeVisible();
+  await expect.element(folders.nth(1).getByRole("img", { name: "Pinned" })).not.toBeInTheDocument();
+  await expect.element(folders.last().getByText("other")).toBeVisible();
+  await userEvent.dragAndDrop(source, destination);
+  expect(setPinned).toHaveBeenCalledWith(expect.objectContaining({ pinned: true }), false);
+  expect(useUiStateStore.getState().projectOrder).toEqual(previousOrder);
+  await userEvent.dragAndDrop(source, destination);
+  expect(setPinned).toHaveBeenCalledTimes(2);
+  expect(useUiStateStore.getState().projectOrder.slice(-3)).toEqual([
+    expect.stringContaining("open-to"),
+    expect.stringContaining("pinned-from"),
+    expect.stringContaining("other"),
+  ]);
 });
 
 it("项目便签悬停查看，移入正文即可输入，移出归还焦点，组词结束后才切换项目", async () => {
@@ -540,7 +635,7 @@ it.each([true, false])(
   },
 );
 
-it("最近会话与置顶、项目同号，折叠和清空已读不改变另外两个入口", async () => {
+it("最近与置顶互斥，折叠保留提醒，移除和清空不改变置顶和项目", async () => {
   await using _viewport = await useDesktopViewport();
   using stack = new DisposableStack();
   const style = document.createElement("style");
@@ -561,7 +656,6 @@ it("最近会话与置顶、项目同号，折叠和清空已读不改变另外�
     );
   }
   __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
-  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
   const p = project("recent");
   const sent = "2026-01-01T08:00:00.000Z";
   using _clock = fakeTimers({ now: Date.parse(sent) });
@@ -576,6 +670,7 @@ it("最近会话与置顶、项目同号，折叠和清空已读不改变另外�
   vi.mocked(useQuietThreadShells).mockReturnValue([
     waiting,
     read,
+    { ...threadShell(p.id, 94), latestUserAuthoredMessageAt: sent },
     { ...threadShell(p.id, 93), latestUserAuthoredMessageAt: before, lastVisitedAt: sent },
   ]);
   await using screen = await render(
@@ -595,24 +690,33 @@ it("最近会话与置顶、项目同号，折叠和清空已读不改变另外�
     screen.getByTestId("sidebar-project-folder").first().element().getBoundingClientRect().top,
   );
   expect(screen.getByRole("separator").elements()).toHaveLength(0);
-  expect(screen.getByRole("button", { name: "Clear read" }).element().textContent).toBe("Clear");
+  expect(screen.getByRole("button", { name: "Clear all" }).element().textContent).toBe("Clear");
   expect(screen.getByRole("button", { name: "Unpin all" }).element().textContent).toBe("Clear");
   const folder = screen.getByTestId("sidebar-row-folder").filter({ hasText: "Thread 91" });
-  await expect.element(recent.getByText("Thread 91")).toBeVisible();
+  await expect.element(recent.getByText("Thread 91")).not.toBeInTheDocument();
+  await expect.element(recent.getByText("Thread 94")).toBeVisible();
+  const attention = screen.getByTestId("sidebar-recent-attention");
+  expect(attention.element().textContent).toBe("1");
   await expect.element(recent.getByText("Thread 93")).not.toBeInTheDocument();
-  await userEvent.keyboard("{Control>}");
-  await act(() => vi.advanceTimersByTime(THREAD_JUMP_HINT_SHOW_DELAY_MS));
-  for (const row of [recent, pinned, folder])
-    await expect.element(row.getByText("Ctrl+1")).toBeVisible();
-  await userEvent.keyboard("{/Control}");
   const toggle = screen.getByTestId("sidebar-recent-shelf-toggle");
   await toggle.click();
   await expect.element(recent).not.toBeInTheDocument();
+  expect(attention.element().textContent).toBe("1");
+  using navigate = vi.spyOn(screen.router!, "navigate").mockResolvedValue(undefined);
+  await attention.click();
+  expect(navigate).toHaveBeenCalledWith(
+    expect.objectContaining({ params: expect.objectContaining({ threadId: waiting.id }) }),
+  );
+  await expect.element(recent).not.toBeInTheDocument();
   await expect.element(pinned).toBeVisible();
   await toggle.click();
-  await screen.getByRole("button", { name: "Clear read" }).click();
-  await expect.element(recent.getByText("Thread 91")).not.toBeInTheDocument();
+  await recent.getByText("Thread 94").hover();
+  await recent.getByRole("button", { name: "Remove from Recent" }).first().click();
+  expect(navigate).toHaveBeenCalledTimes(1);
+  await expect.element(recent.getByText("Thread 94")).not.toBeInTheDocument();
   await expect.element(recent.getByText("Thread 92")).toBeVisible();
+  await screen.getByRole("button", { name: "Clear all" }).click();
+  await expect.element(recent).not.toBeInTheDocument();
   await expect.element(pinned.getByText("Thread 91")).toBeVisible();
   await expect.element(folder).toBeVisible();
 });
@@ -689,10 +793,9 @@ describe("置顶区按发送时间跨项目排列", () => {
     expect(screen.getByRole("heading", { name: "Projects" }).elements()).toHaveLength(
       folders ? 1 : 0,
     );
-    // 运行中和未读会话也在上方，折叠后单独验证置顶区的数字顺序。
-    const recentToggle = screen.getByTestId("sidebar-recent-shelf-toggle");
-    await recentToggle.click();
-    stack.defer(() => localStorage.removeItem("t3code:sidebar:recent-expanded"));
+    await expect.element(screen.getByTestId("sidebar-recent-header")).not.toBeInTheDocument();
+    const unread = screen.getByTestId("sidebar-pinned-unread");
+    expect(unread.element().textContent).toBe("1");
     const cards = list.getByTestId("sidebar-row-card");
     const order = () => cards.elements().map((row) => row.textContent?.match(/Thread (\d+)/)?.[1]);
     const expected = ["3", "2", "1", "0", "4", "5"];
@@ -700,8 +803,13 @@ describe("置顶区按发送时间跨项目排列", () => {
     await userEvent.keyboard("{Control>}");
     await expect.element(cards.nth(0).getByText("Ctrl+1")).toBeVisible();
     await expect.element(cards.nth(1).getByText("Ctrl+2")).toBeVisible();
+    if (folders) {
+      const folder = screen.getByTestId("sidebar-row-folder").filter({ hasText: "Thread 3" });
+      await expect.element(folder.getByText("Ctrl+1")).toBeVisible();
+    }
     await userEvent.keyboard("{/Control}");
     await act(() => useUiStateStore.getState().markThreadVisited(key, completedAt));
+    await expect.element(unread).not.toBeInTheDocument();
     expect(order()).toEqual(expected);
     await act(() => useUiStateStore.getState().markThreadUnread(key, completedAt));
     expect(order()).toEqual(expected);

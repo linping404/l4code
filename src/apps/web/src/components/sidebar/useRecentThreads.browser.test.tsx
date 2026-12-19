@@ -28,7 +28,7 @@ function Shelf(props: { open: boolean; read: boolean; now: string }) {
     props.now,
   );
   return (
-    <button type="button" disabled={!recent.canClear} onClick={() => void recent.clearRead()}>
+    <button type="button" onClick={() => recent.remove(key)}>
       {recent.threads.length}
     </button>
   );
@@ -66,7 +66,7 @@ it.each(["会话", "浮层"])("%s 已读离开后才计时，跨重载保留，�
   await screen.rerender(view(1, true));
   await screen.rerender(view(11, true));
   expect(row.element().textContent).toBe("1");
-  expect(row.element()).toBeDisabled();
+
   if (source === "浮层") await act(() => useRecentPreviewKey.setState(null));
   await screen.rerender(view(11, false));
   await screen.rerender(null);
@@ -80,6 +80,9 @@ it.each(["会话", "浮层"])("%s 已读离开后才计时，跨重载保留，�
     (undo!.onClick as () => void)();
   });
   expect(row.element().textContent).toBe("1");
+  await row.click();
   await screen.rerender(view(19, false));
   expect(row.element().textContent).toBe("0");
+  await screen.rerender(<Shelf open read now="2026-01-04T19:00:00.000Z" />);
+  expect(row.element().textContent).toBe("1");
 });

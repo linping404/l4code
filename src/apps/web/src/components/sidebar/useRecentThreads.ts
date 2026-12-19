@@ -72,18 +72,19 @@ export function listRecentThreads(input: {
     const key = keyOf(thread);
     const state = recentThreadState(thread, input.visits[key]);
     if (!state) continue;
+    const mark = input.marks[key];
+    const saved = mark?.turn === state.turn ? mark : null;
+    if (saved?.cleared) continue;
     if (state.pending) {
       pending.set(key, state.turn);
     } else {
-      const mark = input.marks[key];
-      const saved = mark?.turn === state.turn ? mark : null;
-      if (saved?.cleared) continue;
       idle.set(key, state.turn);
       const expiresAt = (saved?.at ?? state.activity) + input.hours * HOUR;
       if (!Number.isFinite(expiresAt) || input.now >= expiresAt) continue;
       read.set(key, state.turn);
     }
-    visible.push(thread);
+    // 置顶期间仍跟踪阅读和离开时间，取消置顶后沿用原保留期限。
+    if (thread.pinnedAt == null) visible.push(thread);
   }
   return { threads: sortWorkingThreadsBySend(visible), pending, read, idle };
 }
@@ -123,12 +124,18 @@ export function useRecentThreads(threads: readonly Thread[], routeKey: string | 
   const viewing = new Set(activity.visible && activity.focused ? [routeKey, preview] : []);
   const time = Date.parse(now);
   const list = listRecentThreads({ threads, visits, marks, now: time, hours });
+  const previousRoute = useRef(routeKey);
   const previousPending = useRef(new Map<string, string>());
   const open = useRef(new Map<string, string>());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 只在阅读、离开或新一轮开始时同步本机保留记录。
   useLayoutEffect(() => {
     const start = new Map<string, string>();
     const reset = new Set<string>();
+    if (routeKey && routeKey !== previousRoute.current && marks[routeKey]?.cleared) {
+      start.set(routeKey, marks[routeKey].turn);
+      reset.add(routeKey);
+    }
+    previousRoute.current = routeKey;
     for (const [key, turn] of list.pending) {
       if (marks[key]?.turn === turn) reset.add(key);
     }
@@ -150,7 +157,7 @@ export function useRecentThreads(threads: readonly Thread[], routeKey: string | 
     if (reset.size)
       setMarks((old) => Object.fromEntries(Object.entries(old).filter(([key]) => !reset.has(key))));
     saveMarks(start, Date.now(), false);
-  }, [viewing, list, marks, setMarks]);
+  }, [viewing, list, marks, setMarks, routeKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 关闭窗口或卸载侧栏时算作离开当前会话。
   useLayoutEffect(() => {
     const leave = () => {
@@ -163,14 +170,19 @@ export function useRecentThreads(threads: readonly Thread[], routeKey: string | 
       leave();
     };
   }, []);
-  const targets = new Map(list.read);
-  for (const key of viewing) if (key) targets.delete(key);
-  const clearRead = async () => {
+  const remove = (onlyKey?: string) => {
+    const targets = new Map<string, string>();
+    for (const thread of list.threads) {
+      const key = keyOf(thread);
+      if (onlyKey && key !== onlyKey) continue;
+      const turn = list.read.get(key) ?? list.pending.get(key);
+      if (turn) targets.set(key, turn);
+    }
     if (!targets.size) return;
     const at = Date.now();
     saveMarks(targets, at, true);
     const id = toastManager.add({
-      title: gt`Read threads removed from Recent`,
+      title: onlyKey ? gt`Removed from Recent` : gt`Recent cleared`,
       timeout: 5000,
       actionProps: {
         children: gt`Undo`,
@@ -193,7 +205,7 @@ export function useRecentThreads(threads: readonly Thread[], routeKey: string | 
     threads: list.threads,
     expanded,
     toggle: () => setExpanded((value) => !value),
-    clearRead,
-    canClear: targets.size > 0,
+    remove,
+    clearAll: async () => remove(),
   };
 }

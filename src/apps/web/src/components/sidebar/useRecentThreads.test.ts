@@ -26,7 +26,7 @@ const input = { threads: [thread], marks: {}, visits: {}, hours: 8, now };
 const turn = listRecentThreads({ ...input, now: Date.parse(completed) }).read.get(key)!;
 
 describe("最近会话", () => {
-  it("只阅读历史记录不加入，主动发送后按发送顺序排列，与图钉无关", () => {
+  it("只阅读历史记录不加入，主动发送后按发送顺序排列，排除置顶", () => {
     const recent = new Date(now - hour).toISOString();
     const old = { ...thread, lastVisitedAt: recent, pinnedAt: recent };
     const other = { ...thread, id: ThreadId.make("other"), latestUserAuthoredMessageAt: recent };
@@ -44,7 +44,12 @@ describe("最近会话", () => {
     };
     expect(
       listRecentThreads({ ...input, threads: [old, other, automatic, first] }).threads,
-    ).toEqual([first, other]);
+    ).toEqual([other]);
+    const unpinned = { ...first, pinnedAt: null };
+    expect(listRecentThreads({ ...input, threads: [other, unpinned] }).threads).toEqual([
+      unpinned,
+      other,
+    ]);
   });
   it("从阅读离开时间计时，恰好到期移出，延长保留时间可恢复", () => {
     const marks = { [key]: { turn, at: now - 8 * hour, cleared: false } };
@@ -58,14 +63,15 @@ describe("最近会话", () => {
     { hasPendingUserInput: true },
     { pendingGuestMessageCount: 1 },
     { lastVisitedAt: sent },
-  ])("运行、等待和未读保护 %o", (patch) => {
+  ])("运行、等待和未读可手动移除 %o", (patch) => {
     const row = { ...thread, ...patch };
     const list = listRecentThreads({
       ...input,
       threads: [row],
       marks: { [key]: { turn, at: now, cleared: true } },
     });
-    expect(list.threads).toEqual([row]);
+    expect(listRecentThreads({ ...input, threads: [row] }).threads).toEqual([row]);
+    expect(list.threads).toEqual([]);
     expect(list.read.size).toBe(0);
   });
   it("手动清空只针对该轮，旧服务端可按请求时间和本机访问记录判断", () => {

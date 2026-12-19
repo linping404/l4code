@@ -729,6 +729,7 @@ type SidebarThreadRowProps = {
   onUnsettle: (threadRef: ScopedThreadRef) => void;
   onSnooze: (threadRef: ScopedThreadRef, preset: Pick<SnoozePreset, "snoozedUntil">) => void;
   onUnsnooze: (threadRef: ScopedThreadRef) => void;
+  onRemoveRecent?: ((key: string) => void) | undefined;
   onPin?: (threadRef: ScopedThreadRef) => void;
   onUnpin: (threadRef: ScopedThreadRef) => void;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
@@ -1374,6 +1375,35 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         className="size-3 shrink-0 fill-current text-muted-foreground/65"
       />
     ) : null;
+
+  const endControls = (
+    <>
+      {pinAtEnd ? pinIndicator : null}
+      {props.onRemoveRecent && !sortable?.isDragging && !props.preview ? (
+        <SharedTooltipTrigger
+          label={gt`Remove from Recent`}
+          render={
+            <button
+              type="button"
+              aria-label={gt`Remove from Recent`}
+              onPointerDown={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                props.onRemoveRecent?.(threadKey);
+              }}
+              className="absolute -me-1.5 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 pointer-events-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:static group-any-hover/sidebar-row:opacity-100 focus-visible:pointer-events-auto focus-visible:static focus-visible:opacity-100 [@media(any-hover:none)]:pointer-events-auto [@media(any-hover:none)]:static [@media(any-hover:none)]:opacity-100"
+            />
+          }
+        >
+          <XIcon aria-hidden className="size-3.5" />
+        </SharedTooltipTrigger>
+      ) : null}
+    </>
+  );
 
   const showSettleLabel = variant === "card" && !pinAtEnd;
   const threadActions = (
@@ -2082,7 +2112,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             )}
             {props.sweepAction !== null ? dragDestination : null}
-            {pinAtEnd ? pinIndicator : null}
+            {endControls}
           </div>
           {multiline ? metaLine : null}
         </ThreadHoverCardTrigger>
@@ -2229,7 +2259,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
               </span>
             )}
             {props.sweepAction !== null ? dragDestination : null}
-            {pinAtEnd ? pinIndicator : null}
+            {endControls}
           </div>
           {middleFolds ? null : (
             <div

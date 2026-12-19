@@ -120,6 +120,22 @@ function routesToNativeOpenai(config: unknown): boolean {
   );
 }
 
+// 只探测已确认的官方路由。配置读取失败或使用中转时，不以登录方式推断出口。
+export function codexIpCheckHost(config: unknown, authType?: string, environmentUrl?: string) {
+  const route = codexRouteBaseUrl(config);
+  if (route === undefined) return undefined;
+  const baseUrl = route ?? environmentUrl?.trim();
+  if (baseUrl) {
+    const origin = URL.parse(baseUrl)?.origin;
+    if (origin === "https://chatgpt.com") return "chatgpt.com";
+    if (origin === "https://api.openai.com") return "api.openai.com";
+    return undefined;
+  }
+  if (authType === "chatgpt") return "chatgpt.com";
+  if (authType === "apiKey") return "api.openai.com";
+  return undefined;
+}
+
 /** The origin of the custom endpoint Codex sends model requests to, if it uses one. */
 export function codexCustomEndpoint(config: unknown): string | undefined {
   const baseUrl = codexRouteBaseUrl(config);
@@ -157,6 +173,7 @@ const CODEX_PRESENTATION = {
 export interface CodexAppServerProviderSnapshot {
   readonly account: CodexSchema.V2GetAccountResponse;
   readonly endpoint?: string | undefined;
+  readonly ipCheckHost?: "chatgpt.com" | "api.openai.com" | undefined;
   readonly nativeUsage?: boolean;
   readonly rateLimits?: CodexRateLimitsProbe;
   readonly version: string | undefined;
@@ -820,6 +837,11 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
   return {
     account: accountResponse,
     endpoint: config ? codexCustomEndpoint(config) : undefined,
+    ipCheckHost: codexIpCheckHost(
+      config,
+      accountResponse.account?.type,
+      input.environment?.OPENAI_BASE_URL,
+    ),
     nativeUsage,
     ...(rateLimits ? { rateLimits } : {}),
     version,
@@ -1360,9 +1382,11 @@ export const checkCodexProviderStatus = Effect.fn("checkCodexProviderStatus")(fu
       installed: true,
       version: snapshot.version ?? null,
       status: snapshot.models === undefined ? "warning" : accountStatus.status,
-      auth: snapshot.endpoint
-        ? { ...accountStatus.auth, endpoint: snapshot.endpoint }
-        : accountStatus.auth,
+      auth: {
+        ...accountStatus.auth,
+        ...(snapshot.endpoint ? { endpoint: snapshot.endpoint } : {}),
+        ...(snapshot.ipCheckHost ? { ipCheckHost: snapshot.ipCheckHost } : {}),
+      },
       ...(accountStatus.message
         ? { message: accountStatus.message }
         : snapshot.models === undefined

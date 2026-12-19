@@ -74,6 +74,7 @@ import * as DesktopTelemetryPublisher from "./telemetry/DesktopTelemetryPublishe
 import * as DesktopRendererHistory from "./telemetry/DesktopRendererHistory.ts";
 import * as DesktopUpdatePolicy from "./updates/DesktopUpdatePolicy.ts";
 import * as DesktopUpdates from "./updates/DesktopUpdates.ts";
+import { acknowledgeL4UpdateLaunch } from "./updates/L4UpdateBoot.ts";
 import * as BrowserImport from "./preview/BrowserImport/BrowserImport.ts";
 import * as LinuxBrowserSecret from "./preview/BrowserImport/LinuxBrowserSecret.ts";
 import * as AppleSpeech from "./speech/AppleSpeech.ts";
@@ -118,6 +119,7 @@ if (l4CodeBaseVersion !== undefined) {
   for (const name of Object.keys(process.env)) {
     if (/^(T3CODE_|VITE_|OTEL_)/i.test(name)) delete process.env[name];
   }
+  acknowledgeL4UpdateLaunch();
 }
 
 const layerDesktopEnvironment = Layer.unwrap(
