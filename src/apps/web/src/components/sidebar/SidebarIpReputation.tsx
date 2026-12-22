@@ -23,23 +23,35 @@ const sourceLinks = {
 
 const intervalMinutes = 10;
 const interval = intervalMinutes * 60 * 1000;
-type Status = "idle" | "checking" | "offline" | "failed" | "mismatch" | ProviderIpReputation;
+type Status =
+  | "idle"
+  | "checking"
+  | "refreshing"
+  | "offline"
+  | "failed"
+  | "mismatch"
+  | ProviderIpReputation;
 
 function useIpReputation(target: IpCheckTarget) {
   const request = useAtomCommand(serverEnvironment.checkProviderIp, { reportFailure: false });
-  const lookup = useEffectEvent(async (current: IpCheckTarget, signal: AbortSignal) => {
-    const result = await request(current, { signal });
-    return result._tag === "Success" ? result.value : null;
-  });
+  const lookup = useEffectEvent(
+    async (current: IpCheckTarget, signal: AbortSignal, refresh: boolean) => {
+      const result = await request(
+        { ...current, input: { ...current.input, refresh } },
+        { signal },
+      );
+      return result._tag === "Success" ? result.value : null;
+    },
+  );
   const [automatic, setAutomatic] = useLocalStorage("l4:ip-reputation:auto", false, Schema.Boolean);
   const [status, setStatus] = useState<Status>("idle");
-  const check = () => setStatus(navigator.onLine ? "checking" : "offline");
+  const check = () => setStatus(navigator.onLine ? "refreshing" : "offline");
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 切换网络、关闭自动检测或卸载时取消尚未完成的查询。
   useEffect(() => {
-    if (status !== "checking") return;
+    if (status !== "checking" && status !== "refreshing") return;
     const controller = new AbortController();
-    void lookup(target, controller.signal).then((result) => {
+    void lookup(target, controller.signal, status === "refreshing").then((result) => {
       if (!controller.signal.aborted) setStatus(result ?? "failed");
     });
     return () => controller.abort();
@@ -59,7 +71,7 @@ function useIpReputation(target: IpCheckTarget) {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 手动结果到期也要失效，后台窗口等到重新显示再查询。
   useEffect(() => {
-    if (status === "checking" || status === "offline") return;
+    if (status === "checking" || status === "refreshing" || status === "offline") return;
     if (status !== "idle") {
       const expiry = window.setTimeout(() => setStatus("idle"), interval);
       return () => window.clearTimeout(expiry);
@@ -78,7 +90,7 @@ function useIpReputation(target: IpCheckTarget) {
   function changeAutomatic(enabled: boolean) {
     setAutomatic(enabled);
     if (!enabled) setStatus("idle");
-    else check();
+    else setStatus(navigator.onLine ? "checking" : "offline");
   }
   return { status, check, automatic, changeAutomatic };
 }
@@ -94,6 +106,7 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
   const { status, check, automatic, changeAutomatic } = useIpReputation(target);
   const result = typeof status === "object" ? status : null;
   const score = result?.score;
+  const checking = status === "checking" || status === "refreshing";
   const estimated = target.input.target === "gemini";
   const reference = result?.reference;
   const origin = !estimated
@@ -107,12 +120,41 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
   const displayScore =
     score === undefined ? undefined : `${estimated ? "≈" : ""}${Number(score.toFixed(2))}`;
   const average = result ? `${gt`Average`} (${validCount}/${PROVIDER_IP_SOURCES.length})` : null;
+  const incomplete = validCount < PROVIDER_IP_SOURCES.length;
+  const belowThreshold =
+    result && Object.values(result.scores).some((value) => value !== null && value < 80);
+  const flagged = result?.details?.some((detail) => detail.signals.length > 0);
+  const caution = result && (incomplete || belowThreshold || flagged);
+  const firstTime = result?.details?.[0]?.scoredAt;
+  const sharedCache =
+    result &&
+    firstTime !== undefined &&
+    firstTime < result.checkedAt &&
+    result.details?.every(({ scoredAt }) => scoredAt === firstTime);
+  const cachedAt = (time: number) => gt`Cached ${{ time: new Date(time).toLocaleTimeString() }}`;
+  const signalLabels = {
+    hosting: gt`Data center`,
+    proxy: gt`Proxy`,
+    vpn: "VPN",
+    tor: "Tor",
+    abuse: gt`Abuse reported`,
+    limited: gt`Limited coverage`,
+  };
+  const note = !result
+    ? null
+    : incomplete
+      ? gt`Some scores are missing.`
+      : belowThreshold && result.score >= 80
+        ? gt`At least one score is below 80.`
+        : flagged
+          ? gt`Review the flags below.`
+          : null;
   const longScore = (displayScore?.length ?? 0) > 4;
   const title = gt`IP reputation`;
   const summary =
     status === "mismatch"
       ? gt`AI service IPs differ`
-      : status === "checking"
+      : checking
         ? gt`Checking…`
         : status === "offline"
           ? gt`Offline`
@@ -121,7 +163,7 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
             : score === undefined
               ? gt`Not checked`
               : `${displayScore}/100`;
-  const label = [title, average, summary].filter(Boolean).join(" · ");
+  const label = [title, average, summary, note].filter(Boolean).join(" · ");
   const autoLabel = gt`Check every ${{ minutes: intervalMinutes }} minutes`;
   return (
     <SidebarMenuItem
@@ -147,7 +189,7 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
                   ? "bg-warning"
                   : score === undefined
                     ? "bg-muted-foreground/50"
-                    : score >= 80
+                    : score >= 80 && !caution
                       ? "bg-success"
                       : score >= 50
                         ? "bg-warning"
@@ -158,7 +200,7 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
               IP
             </span>
             <span className={longScore ? "@max-[4.25rem]/ip:hidden" : "@max-[3rem]/ip:hidden"}>
-              {displayScore ?? (status === "checking" ? "…" : status === "mismatch" ? "!" : "–")}
+              {displayScore ?? (checking ? "…" : status === "mismatch" ? "!" : "–")}
             </span>
           </span>
         </SharedTooltipTrigger>
@@ -176,17 +218,34 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
             <div className="break-words text-muted-foreground">
               <span className="font-mono">{origin}</span>
             </div>
+            {note ? <p className="font-medium">{note}</p> : null}
             {result ? (
               <div className="space-y-1.5 rounded-md bg-muted/60 p-2.5 tabular-nums">
-                <div className="flex justify-between gap-2">
+                <div className="flex flex-wrap justify-between gap-2">
                   <span className="font-mono">
                     {[result.country, result.address].filter(Boolean).join(" · ")}
                   </span>
-                  <time>{new Date(result.checkedAt).toLocaleTimeString()}</time>
+                  <div className="ml-auto text-right">
+                    <time>{gt`Checked ${{ time: new Date(result.checkedAt).toLocaleTimeString() }}`}</time>
+                    {sharedCache ? (
+                      <p className="text-muted-foreground">{cachedAt(firstTime)}</p>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-2 gap-y-1.5 border-t pt-2">
                   {PROVIDER_IP_SOURCES.map((name) => {
                     const value = result.scores[name];
+                    const detail = result.details?.find((item) => item.source === name);
+                    const cached =
+                      detail && !sharedCache && detail.scoredAt < result.checkedAt
+                        ? cachedAt(detail.scoredAt)
+                        : null;
+                    const info = [
+                      detail?.signals.map((signal) => signalLabels[signal]).join(" · "),
+                      cached,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
                     return (
                       <div key={name} className="contents">
                         <a
@@ -199,12 +258,24 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
                         </a>
                         <span className="text-right text-muted-foreground">
                           {value === null
-                            ? null
+                            ? result.rateLimited?.includes(name)
+                              ? gt`Rate limited`
+                              : null
                             : name === "ips.al"
                               ? gt`Reputation score`
                               : gt`100 − risk score (${{ risk: 100 - value }})`}
                         </span>
                         <span className="min-w-6 text-right font-medium">{value ?? "–"}</span>
+                        {detail?.via?.length ? (
+                          <span className="col-span-3 -mt-1 text-muted-foreground">
+                            {detail.via.join(" + ")}
+                          </span>
+                        ) : null}
+                        {info ? (
+                          <span className="col-span-3 -mt-1 break-words text-muted-foreground">
+                            {info}
+                          </span>
+                        ) : null}
                       </div>
                     );
                   })}
@@ -221,7 +292,7 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
                     : gt`Same-domain check. The model request may use a different IP.`}
                 </p>
                 <div className="space-y-1 text-muted-foreground">
-                  <p>{gt`All four sites receive the detected IP. Only valid scores count toward the average.`}</p>
+                  <p>{gt`Scoring sites receive the full IP. Auto checks reuse scores for up to 2 hours. Check now refreshes all scores.`}</p>
                   {!result ? <p>{PROVIDER_IP_SOURCES.join(" · ")}</p> : null}
                 </div>
               </>
@@ -234,7 +305,7 @@ function IpReputationIndicator({ target }: { target: IpCheckTarget }) {
               <Button
                 size="sm"
                 variant="outline"
-                disabled={status === "checking" || status === "offline"}
+                disabled={checking || status === "offline"}
                 onClick={check}
               >
                 {gt`Check now`}

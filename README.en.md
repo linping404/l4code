@@ -4,9 +4,11 @@
 
 **Let AI take on more work. Make your day a little easier.**
 
-[简体中文](README.md) · [Features](#2-what-changes-in-l4-code) · [Download for desktop](https://github.com/linping404/l4code/releases/latest) · [Install with an agent](#3-install-with-an-agent) · [Privacy](PRIVACY.md) · [Issues](https://github.com/linping404/l4code/issues)
+[简体中文](README.md) · [Features](#2-what-changes-in-l4-code) · [Download for Windows](https://github.com/linping404/l4code/releases/latest) · [Install with an agent](#3-install-with-an-agent) · [Privacy](PRIVACY.md) · [Issues](https://github.com/linping404/l4code/issues)
 
 L4 Code is an open-source, cross-platform desktop app for managing AI coding sessions across projects. This unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) brings Codex, Claude Code and other coding agents together in one window.
+
+[Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest) is the only prebuilt package for v0.2.4. For macOS and Linux, use the [v0.2.2 packages](https://github.com/linping404/l4code/releases/tag/v0.2.2) or build from source.
 
 When several tasks are running in parallel, hover over another thread to preview it and reply without leaving your current conversation. Pin threads across projects, browse AI-generated topic summaries and keep project notes to pick up where you left off.
 
@@ -237,6 +239,8 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 - <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **IP reputation** Check manually from the sidebar or schedule periodic checks. Codex and Claude Code check their service domains. Gemini estimates use ChatGPT and Claude as references. Checks run in parallel across four services. The sidebar shows the mean of valid scores and a breakdown by service.
 - <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **Break reminders** Get a silent reminder after 45 minutes of computer use. Five minutes away resets the timer.
 
+Star a thread in the sidebar or search results to add it to Favorites. Open archived threads in read-only mode to search and copy messages without restoring them.
+
 Find these options in Settings → L4 Code enhancements. New L4 Code releases appear in the bottom-left sidebar by default and can also be checked in Settings → About; official builds verify an offline Ed25519-signed manifest and SHA-256 before updating in place.
 
 > **Model requests** Topic organization and automatic titles are on by default. They can use additional quota. Turn either off in Settings → Threads. Prompt enhancement starts in manual mode. Automatic mode can send unsent draft text when you pause. [Read the privacy notice](PRIVACY.md)
@@ -263,12 +267,20 @@ Launch the app and report the version, installation path and verification result
 完成后请启动应用，告诉我版本、安装位置和验证结果。
 ```
 
-## 4. Download L4 Code 0.2.3
+## 4. Download L4 Code 0.2.4
 
 | Platform | Download and verify | Installation |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-windows-x64.zip.sha256) | Extract the archive into a dedicated folder (e.g. `%LOCALAPPDATA%\Programs\L4 Code\`) and run `L4 Code.exe` |
-| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-arm64.dmg.sha256) | Open the disk image and drag L4 Code to Applications |
-| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-x64.dmg.sha256) | Use the x64 image and drag L4 Code to Applications |
-| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.AppImage.sha256) | Make the file executable and launch it; future releases update in place |
-| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.deb.sha256) | Open with the system package installer on Ubuntu 24.04 |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.4/L4-Code-0.2.4-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.4/L4-Code-0.2.4-windows-x64.zip.sha256) | Extract the archive into a dedicated folder (e.g. `%LOCALAPPDATA%\Programs\L4 Code\`) and run `L4 Code.exe` |
+
+### macOS and Linux
+
+[Download v0.2.2](https://github.com/linping404/l4code/releases/tag/v0.2.2) for Apple Silicon, Intel Mac or Linux x64 (AppImage or DEB). These older packages lack the new features above. A manual update check on v0.2.2 may fail because this release has no matching package. You can continue using v0.2.2. **The v0.2.4 source build has not been tested on macOS or Linux.**
+
+To build on the target host, install Git, PowerShell 7.2+, Node.js 26.14.0, pnpm 12.26.0, Rust with Cargo and native build tools. See the [desktop workflow](.github/workflows/desktop.yml) for Linux dependencies. Run the following in a fresh directory. [Build.ps1](Build.ps1) downloads the pinned upstream source, applies the L4 Code files and writes packages and SHA-256 files to `out/`.
+
+```sh
+git clone --branch v0.2.4 --depth 1 https://github.com/linping404/l4code.git
+cd l4code
+pwsh -File ./Build.ps1
+```

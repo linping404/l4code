@@ -75,20 +75,20 @@ async function openSearchApp(history: ReadonlyArray<string> = []) {
 
 const menuItem = (name: string) => page.getByRole("menuitem", { name, exact: true });
 
-it("pins the search result without opening it or losing the search field", async () => {
+it("stars the search result without opening it or losing the search field", async () => {
   const { app, router, search, results } = await openSearchApp();
   await using _app = app;
   await userEvent.fill(search, "search-first");
   const row = results.getByRole("option", { name: new RegExp(first.title) });
   await expect.element(row).toBeVisible();
   await userEvent.hover(row);
-  const pin = results.getByRole("button", { name: "Pin thread" });
-  await expect.element(pin).toBeVisible();
-  await userEvent.click(pin);
+  const star = results.getByRole("button", { name: "Star thread" });
+  await expect.element(star).toBeVisible();
+  await userEvent.click(star);
   await vi.waitFor(() => {
-    expect(dispatchedCommands().filter((command) => command.type === "thread.pin")).toMatchObject([
-      { threadId: first.id, orderKey: expect.any(String) },
-    ]);
+    expect(
+      dispatchedCommands().filter((command) => command.type === "thread.tag.set"),
+    ).toMatchObject([{ threadId: first.id, tag: "starred", tagged: true }]);
   });
   expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`);
   await expect.element(search).toHaveFocus();

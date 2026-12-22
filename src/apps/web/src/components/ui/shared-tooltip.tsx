@@ -182,11 +182,37 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
     return null;
   };
   const [api] = useState<SharedTooltipApi>(() => {
+    const refresh: SharedTooltipApi["refresh"] = (anchor, content) => {
+      const existingHover = hovered.current.get(anchor);
+      if (existingHover) hovered.current.set(anchor, { ...existingHover, content });
+      if (pending.current?.anchor === anchor) {
+        pending.current = { ...pending.current, ...content };
+      }
+      const active = current.current;
+      if (!active || active.anchor !== anchor) return;
+      if (
+        active.contentKey === content.contentKey &&
+        active.interactive === content.interactive &&
+        active.side === content.side &&
+        active.align === content.align &&
+        active.sideOffset === content.sideOffset &&
+        active.variant === content.variant &&
+        active.className === content.className
+      ) {
+        return;
+      }
+      commit({ ...active, ...content });
+    };
     const show: SharedTooltipApi["show"] = (anchor, content, immediate) => {
       if (hasPopupFocus()) return;
       stopSafePolygon();
       clearTimer();
       const active = current.current?.open ? current.current : null;
+      if (active?.anchor === anchor) {
+        active.positionAnchor?.resume();
+        refresh(anchor, content);
+        return;
+      }
       const next = {
         ...content,
         anchor,
@@ -198,7 +224,14 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
       if (!current.current) flushSync(() => commit({ ...next, open: false }));
       const open = current.current?.open === true;
       const reopen = performance.now() - lastClosedAt.current < REOPEN_WINDOW_MS;
-      if (immediate || open || reopen) {
+      // Moving across a row's action buttons toward its open interactive card must not replace the card immediately.
+      const deferNested =
+        !immediate &&
+        active !== null &&
+        active.interactive === true &&
+        !content.interactive &&
+        active.anchor.contains(anchor);
+      if (!deferNested && (immediate || open || reopen)) {
         commit(next);
         return;
       }
@@ -206,7 +239,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
       timer.current = setTimeout(() => {
         const next = pending.current;
         pending.current = null;
-        if (next) commit(next);
+        if (next && !hasPopupFocus() && next.anchor.isConnected) commit(next);
       }, OPEN_DELAY_MS);
     };
     const hover: SharedTooltipApi["hover"] = (anchor, content, onHover) => {
@@ -312,27 +345,7 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
         hide(anchor);
       },
       show,
-      refresh(anchor, content) {
-        const existingHover = hovered.current.get(anchor);
-        if (existingHover) hovered.current.set(anchor, { ...existingHover, content });
-        if (pending.current?.anchor === anchor) {
-          pending.current = { ...pending.current, ...content };
-        }
-        const active = current.current;
-        if (!active || active.anchor !== anchor) return;
-        if (
-          active.contentKey === content.contentKey &&
-          active.interactive === content.interactive &&
-          active.side === content.side &&
-          active.align === content.align &&
-          active.sideOffset === content.sideOffset &&
-          active.variant === content.variant &&
-          active.className === content.className
-        ) {
-          return;
-        }
-        commit({ ...active, ...content });
-      },
+      refresh,
       hide,
       dismiss(anchor) {
         clearTimer();
@@ -345,10 +358,11 @@ export function SharedTooltipProvider({ children }: { children: ReactNode }) {
           }
           return;
         }
-        if (current.current?.anchor !== anchor) return;
-        if (current.current.open) lastClosedAt.current = 0;
-        current.current.positionAnchor?.freeze();
-        commit({ ...current.current, open: false });
+        const active = current.current;
+        if (!active?.open || (active.anchor !== anchor && !active.anchor.contains(anchor))) return;
+        lastClosedAt.current = 0;
+        active.positionAnchor?.freeze();
+        commit({ ...active, open: false });
       },
       release(anchor) {
         hovered.current.delete(anchor);

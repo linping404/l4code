@@ -213,6 +213,7 @@ export function SidebarSectionHeader(props: {
     | "pinned-header"
     | "working-header"
     | "snoozed-header"
+    | "starred-header"
     | "settled-header";
   label: string;
   action?: ReactNode;
@@ -252,8 +253,8 @@ export function SidebarSectionHeader(props: {
       {props.action}
     </>
   );
-  return props.marker === "recent-header" ? (
-    <li className={className} data-thread-selection-safe data-testid="sidebar-recent-header">
+  return props.marker === "recent-header" || props.marker === "starred-header" ? (
+    <li className={className} data-thread-selection-safe data-testid={`sidebar-${props.marker}`}>
       {content}
     </li>
   ) : (

@@ -18,6 +18,7 @@ import {
   RunAttemptId,
   RunId,
   RuntimeRequestId,
+  THREAD_STARRED_TAG,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -326,6 +327,75 @@ it.effect("自动归档按实际标记时间计时，并在恢复和重新激活
     yield* archive("stale");
     assert.isNull((yield* read).archivedAt);
     assert.isNull((yield* read).settledAt);
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("starred settled threads skip auto-archive and keep their tag on manual archive", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* Orchestrator.OrchestratorV2;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const threadId = ThreadId.make("thread:starred-auto-archive");
+    const projectId = ProjectId.make("project:starred-auto-archive");
+    const day = 86_400_000;
+    const start = Date.parse("2026-10-01T00:00:00Z");
+    yield* TestClock.setTime(start);
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make("create-starred"),
+      threadId,
+      projectId,
+      title: "Starred reference",
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    yield* orchestrator.dispatch({
+      type: "thread.tag.set",
+      commandId: CommandId.make("star-thread"),
+      threadId,
+      tag: THREAD_STARRED_TAG,
+      tagged: true,
+    });
+    yield* TestClock.setTime(start + 7 * day);
+    yield* orchestrator.dispatch({
+      type: "thread.settle",
+      commandId: CommandId.make("settle-starred"),
+      threadId,
+      settledAt: DateTime.makeUnsafe(start),
+    });
+    const deadline = start + 14 * day;
+    yield* TestClock.setTime(deadline);
+    assert.deepEqual(
+      yield* projections.getAutoArchiveCandidates(DateTime.makeUnsafe(deadline - 7 * day)),
+      [],
+    );
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("auto-archive-starred"),
+      threadId,
+      onlyIfAutoArchiveDue: true,
+    });
+    assert.isNull((yield* projections.getThread(threadId)).archivedAt);
+    yield* orchestrator.dispatch({
+      type: "thread.archive",
+      commandId: CommandId.make("manual-archive-starred"),
+      threadId,
+    });
+    const archived = yield* projections.getThread(threadId);
+    assert.isNotNull(archived.archivedAt);
+    assert.deepEqual(archived.tags, [THREAD_STARRED_TAG]);
+    yield* orchestrator.dispatch({
+      type: "thread.tag.set",
+      commandId: CommandId.make("unstar-archived"),
+      threadId,
+      tag: THREAD_STARRED_TAG,
+      tagged: false,
+    });
+    assert.deepEqual((yield* projections.getThread(threadId)).tags, []);
   }).pipe(Effect.provide(layerTest)),
 );
 

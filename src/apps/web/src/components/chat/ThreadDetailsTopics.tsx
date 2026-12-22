@@ -19,6 +19,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import {
   readThreadShell,
+  useProject,
   useServerConfigs,
   useQuietThreadProjection,
   useQuietThreadVisibleTurnItems,
@@ -73,6 +74,9 @@ export function ThreadDetailsTopics({
   const { environmentId, threadId } = threadRef;
   const config = useServerConfigs().get(environmentId);
   const providers = useEnvironmentProviders().get(environmentId);
+  const activeProject = useProject(scopeProjectRef(environmentId, projectId));
+  const isArchivedThread = detail?.projection.thread.archivedAt != null;
+  const canStartTopicThread = activeProject !== null && activeProject.archivedAt == null;
   const enabled =
     config?.environment.capabilities.threadTopics === true &&
     resolveThreadTopicModelSelection(
@@ -108,6 +112,7 @@ export function ThreadDetailsTopics({
     ? topics.find((topic) => topic.turns.some((turn) => turn.id === current))
     : latest;
   const suggest =
+    !isArchivedThread &&
     !status.busy &&
     !status.failed &&
     !requestFailed &&
@@ -117,15 +122,15 @@ export function ThreadDetailsTopics({
     ignored !== newest.id;
   const startTopic = async (topic: ThreadTopic) => {
     if (preparing) return;
+    const sourceTitle = readThreadShell(threadRef)?.title ?? detail?.projection.thread.title;
+    if (!sourceTitle) {
+      setFailed(true);
+      return;
+    }
     setPreparing(true);
     setFailed(false);
     try {
-      const source = readThreadShell(threadRef);
-      if (!source) {
-        setFailed(true);
-        return;
-      }
-      const reference = threadContextRecord(threadRef, source.title);
+      const reference = threadContextRecord(threadRef, sourceTitle);
       const thread = formatComposerContextReference(reference);
       const range = topicRange(topic);
       const prompt =
@@ -139,9 +144,8 @@ export function ThreadDetailsTopics({
       if (!draft) setFailed(true);
     } catch {
       setFailed(true);
-    } finally {
-      setPreparing(false);
     }
+    setPreparing(false);
   };
   const label = gt`Conversation topics`;
   const actionLabel = gt`Continue discussing this topic in a new thread`;
@@ -151,7 +155,7 @@ export function ThreadDetailsTopics({
       title={label}
       actions={
         <>
-          {canRebuild && (
+          {canRebuild && !isArchivedThread && (
             <SharedTooltipTrigger
               label={rebuildLabel}
               render={
@@ -258,22 +262,24 @@ export function ThreadDetailsTopics({
                     {topic.title}
                   </span>
                 </ThreadDetailsControl>
-                <div className="shrink-0 opacity-0 group-hover/topic:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-                  <SharedTooltipTrigger
-                    label={actionLabel}
-                    render={
-                      <Button
-                        size="icon-micro"
-                        variant="ghost-muted"
-                        disabled={preparing}
-                        aria-label={actionLabel}
-                        onClick={() => void startTopic(topic)}
-                      />
-                    }
-                  >
-                    <CornerUpRightIcon aria-hidden className="size-3.5" />
-                  </SharedTooltipTrigger>
-                </div>
+                {canStartTopicThread ? (
+                  <div className="shrink-0 opacity-0 group-hover/topic:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+                    <SharedTooltipTrigger
+                      label={actionLabel}
+                      render={
+                        <Button
+                          size="icon-micro"
+                          variant="ghost-muted"
+                          disabled={preparing}
+                          aria-label={actionLabel}
+                          onClick={() => void startTopic(topic)}
+                        />
+                      }
+                    >
+                      <CornerUpRightIcon aria-hidden className="size-3.5" />
+                    </SharedTooltipTrigger>
+                  </div>
+                ) : null}
                 <div className="col-span-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1 ps-6.5 pe-2 pt-0.5 text-2xs tabular-nums">
                   {segments.map((segment) => {
                     const isCurrent =

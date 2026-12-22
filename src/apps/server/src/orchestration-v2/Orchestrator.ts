@@ -35,6 +35,7 @@ import {
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   isProviderNativeSubagentThread,
+  isThreadStarred,
   MessageId,
   type NodeId,
   type ModelSelection,
@@ -18087,6 +18088,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             parent.settledOverride !== "settled" ||
             parent.settledAt === null ||
             parent.pinnedAt != null ||
+            isThreadStarred(parent.tags) ||
             parent.guestShare != null
           )
             break;

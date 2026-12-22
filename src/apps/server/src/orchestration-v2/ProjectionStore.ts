@@ -4,6 +4,7 @@ import {
   findProviderHandoffAtRewindBoundary,
   applyOrchestrationV2ThreadVisit,
   pendingGuestMessageCount,
+  THREAD_STARRED_TAG,
 } from "@t3tools/contracts";
 import { applyThreadPullRequestLinkUpdate } from "../sourceControl/threadPullRequests.ts";
 import { projectTurnItemForWire } from "./WireProjection.ts";
@@ -661,6 +662,7 @@ export interface ActiveShellIndexEntry extends Pick<
   | "pinnedAt"
   | "pinOrderKey"
   | "snoozedUntil"
+  | "tags"
 > {
   /** False only when no run, request, work item, or watch can make the shell live. */
   readonly mayBeLive: boolean;
@@ -12032,6 +12034,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly pinned_at: string | null;
         readonly pin_order_key: string | null;
         readonly snoozed_until: string | null;
+        readonly tags_json: string | null;
         readonly may_be_live: number;
         readonly has_remote_tasks: number;
       }>`
@@ -12050,6 +12053,10 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           ${indexedField("$.pinnedAt")} AS pinned_at,
           ${indexedField("$.pinOrderKey")} AS pin_order_key,
           ${indexedField("$.snoozedUntil")} AS snoozed_until,
+          CASE
+            WHEN json_valid(t.payload_json) AND json_type(t.payload_json, '$.tags') = 'array'
+            THEN json_extract(t.payload_json, '$.tags')
+          END AS tags_json,
           -- A superset of isLiveSubagentShell: the sources of its run status, pending request,
           -- and pending background work. Each source is one list for the whole read, found
           -- through its partial index, so finished threads cost no lookups.
@@ -12067,30 +12074,45 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           AND t.archived_at IS NULL
         ORDER BY t.updated_at ASC, t.thread_id ASC
       `;
-      return rows.map((row): ActiveShellIndexEntry => ({
-        id: ThreadId.make(row.thread_id),
-        projectId: ProjectId.make(row.project_id),
-        lineage: shellIndexLineage(row),
-        ...(row.delegated_from_environment_id === null || row.delegated_from_thread_id === null
-          ? {}
-          : {
-              delegatedFrom: {
-                environmentId: EnvironmentId.make(row.delegated_from_environment_id),
-                threadId: ThreadId.make(row.delegated_from_thread_id),
-                title: row.delegated_from_title ?? "",
-              },
-            }),
-        settledOverride:
-          row.settled_override === "settled" || row.settled_override === "active"
-            ? row.settled_override
-            : null,
-        settledAt: row.settled_at === null ? null : DateTime.makeUnsafe(row.settled_at),
-        pinnedAt: row.pinned_at === null ? null : DateTime.makeUnsafe(row.pinned_at),
-        pinOrderKey: row.pin_order_key,
-        snoozedUntil: row.snoozed_until === null ? null : DateTime.makeUnsafe(row.snoozed_until),
-        mayBeLive: row.may_be_live === 1,
-        hasRemoteTasks: row.has_remote_tasks === 1,
-      }));
+      return rows.map((row): ActiveShellIndexEntry => {
+        let tags: ReadonlyArray<string> | undefined;
+        if (row.tags_json !== null) {
+          try {
+            const parsed: unknown = JSON.parse(row.tags_json);
+            if (Array.isArray(parsed)) {
+              const valid = parsed.filter((entry): entry is string => typeof entry === "string");
+              if (valid.length > 0) tags = valid;
+            }
+          } catch {
+            // Ignore malformed tags JSON in index reads.
+          }
+        }
+        return {
+          id: ThreadId.make(row.thread_id),
+          projectId: ProjectId.make(row.project_id),
+          lineage: shellIndexLineage(row),
+          ...(row.delegated_from_environment_id === null || row.delegated_from_thread_id === null
+            ? {}
+            : {
+                delegatedFrom: {
+                  environmentId: EnvironmentId.make(row.delegated_from_environment_id),
+                  threadId: ThreadId.make(row.delegated_from_thread_id),
+                  title: row.delegated_from_title ?? "",
+                },
+              }),
+          settledOverride:
+            row.settled_override === "settled" || row.settled_override === "active"
+              ? row.settled_override
+              : null,
+          settledAt: row.settled_at === null ? null : DateTime.makeUnsafe(row.settled_at),
+          pinnedAt: row.pinned_at === null ? null : DateTime.makeUnsafe(row.pinned_at),
+          pinOrderKey: row.pin_order_key,
+          snoozedUntil: row.snoozed_until === null ? null : DateTime.makeUnsafe(row.snoozed_until),
+          ...(tags === undefined ? {} : { tags }),
+          mayBeLive: row.may_be_live === 1,
+          hasRemoteTasks: row.has_remote_tasks === 1,
+        };
+      });
     }, Effect.mapError(shellSnapshotReadError));
 
     const listActiveThreads = Effect.fn("ProjectionStore.listActiveThreads")(function* (
@@ -12226,6 +12248,13 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         WHERE ${visibleSettledThreads}
           AND since <= ${DateTime.formatIso(cutoff)}
           AND json_extract(t.payload_json, '$.pinnedAt') IS NULL
+          AND (
+            json_type(t.payload_json, '$.tags') != 'array'
+            OR NOT EXISTS (
+              SELECT 1 FROM json_each(t.payload_json, '$.tags')
+              WHERE value = ${THREAD_STARRED_TAG}
+            )
+          )
       `;
     }, Effect.mapError(shellSnapshotReadError));
 

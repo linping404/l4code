@@ -32,6 +32,7 @@ import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environ
 import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import {
   AuthOrchestrationOperateScope,
+  isThreadStarred,
   type ContextMenuSource,
   type EnvironmentId,
   type EnvironmentMachineKind,
@@ -61,6 +62,7 @@ import {
   UserRoundIcon,
   XIcon,
 } from "lucide-react";
+import { ThreadStarControl } from "./SidebarStarred";
 import {
   memo,
   Fragment,
@@ -173,61 +175,6 @@ function PendingSyncLabel() {
       }
     >
       <T>Pending</T>
-    </SharedTooltipTrigger>
-  );
-}
-
-function ThreadPinControl(props: {
-  pinned: boolean;
-  placement: "end" | "search" | "other";
-  onToggle: () => void;
-}) {
-  const gt = useGT();
-  const label = props.pinned ? gt`Unpin thread` : gt`Pin thread`;
-  return (
-    <SharedTooltipTrigger
-      render={
-        <button
-          type="button"
-          aria-label={label}
-          onPointerDown={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-          }}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            props.onToggle();
-          }}
-          className={cn(
-            "group/pin inline-flex shrink-0 cursor-pointer items-center justify-center text-muted-foreground/65 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            // 只向外侧借用留白，避免与左边「搞定」的点击区域重叠。
-            props.placement === "end" ? "size-[24px] -me-[6px]" : "-m-1 rounded-sm p-1",
-            // 移出布局以释放图钉和间距，保留 Tab 聚焦入口。
-            (!props.pinned || props.placement === "other") &&
-              "pointer-events-none absolute opacity-0",
-            "group-any-hover/sidebar-row:pointer-events-auto group-any-hover/sidebar-row:static group-any-hover/sidebar-row:opacity-100",
-            "group-any-hover/search-result:pointer-events-auto group-any-hover/search-result:static group-any-hover/search-result:opacity-100",
-            "focus-visible:pointer-events-auto focus-visible:static focus-visible:opacity-100",
-            "[@media(any-hover:none)]:pointer-events-auto [@media(any-hover:none)]:static [@media(any-hover:none)]:opacity-100",
-          )}
-        />
-      }
-      label={label}
-    >
-      <PinIcon
-        aria-hidden
-        className={cn(
-          "size-3 shrink-0",
-          props.pinned && "fill-current group-hover/pin:hidden group-focus-visible/pin:hidden",
-        )}
-      />
-      {props.pinned ? (
-        <PinOffIcon
-          aria-hidden
-          className="hidden size-3 shrink-0 group-hover/pin:block group-focus-visible/pin:block"
-        />
-      ) : null}
     </SharedTooltipTrigger>
   );
 }
@@ -675,7 +622,7 @@ type SidebarThreadRowProps = {
   navigationParent?: string | undefined;
   rowId?: string;
   /** Read by the list motion, which fades a row that moves into or out of Working. */
-  section?: SidebarSection | "recent" | undefined;
+  section?: SidebarSection | "recent" | "starred" | undefined;
   variantAction: SidebarSweepAction;
   settlementSupported: boolean;
   snoozeSupported: boolean;
@@ -724,14 +671,13 @@ type SidebarThreadRowProps = {
     threadRef: ScopedThreadRef,
     action: SidebarSweepAction,
     event: PointerEvent,
-    section: SidebarSection | "recent",
+    section: SidebarSection | "recent" | "starred",
   ) => void;
   onUnsettle: (threadRef: ScopedThreadRef) => void;
   onSnooze: (threadRef: ScopedThreadRef, preset: Pick<SnoozePreset, "snoozedUntil">) => void;
   onUnsnooze: (threadRef: ScopedThreadRef) => void;
   onRemoveRecent?: ((key: string) => void) | undefined;
-  onPin?: (threadRef: ScopedThreadRef) => void;
-  onUnpin: (threadRef: ScopedThreadRef) => void;
+  onToggleStar?: ((threadRef: ScopedThreadRef, starred: boolean) => void) | undefined;
   onAcknowledgeWoke: (threadRef: ScopedThreadRef, visitedAt: string) => void;
   onFileDropThreads?: ((threadRef: ScopedThreadRef, files: File[]) => void) | undefined;
   /** A sample row in the layout editor: no live git, pull request or issue lookups, no hover card. */
@@ -821,7 +767,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     onThreadClick,
     onUnsettle,
     onUnsnooze,
-    onUnpin,
+    onToggleStar,
     readOpensPullRequestsInRightPanel,
     renamingTitle,
     thread,
@@ -1148,7 +1094,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     "group/sidebar-row relative w-full cursor-pointer overflow-hidden rounded-md text-left outline-none select-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
     variantAction === "unsettle" &&
       !props.isActive &&
-      "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*)]:text-secondary-label",
+      "[&:not(:hover):not(:focus-within)_*:not(.live-activity-focus_*):not([data-thread-star]):not([data-thread-star]_*)]:text-secondary-label",
     props.isActive
       ? "bg-sidebar-row-active text-sidebar-foreground light:ring-1 light:ring-inset light:ring-sidebar-border/70 forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
       : isSelected || props.sweepAction !== null
@@ -1349,36 +1295,47 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     </SharedTooltipTrigger>
   ) : null;
   const projectRow = variant === "folder" || variant === "folder-multiline";
-  const pinAtEnd =
+  const isStarred = isThreadStarred(thread.tags);
+  const starAtEnd =
     projectRow ||
+    variant === "slim" ||
+    variant === "outline" ||
     props.section === "recent" ||
     props.section === "pinned" ||
-    (variant === "card" && props.isPinned);
-  const showPin =
-    props.isPinned && (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
-  const togglePin = props.isPinned ? onUnpin : props.onPin;
-  const pinIndicator =
+    props.section === "starred" ||
+    (variant === "card" && isStarred);
+  const showPreviewPin =
+    props.preview &&
+    props.isPinned &&
+    (!sortable?.isDragging || (props.dragOverPinned && props.dropVerb === null));
+  const starIndicator =
     props.pinningSupported &&
     canOperateThread &&
     !sortable?.isDragging &&
-    togglePin &&
+    onToggleStar &&
     !props.preview ? (
-      <ThreadPinControl
-        pinned={props.isPinned}
-        placement={pinAtEnd ? "end" : "other"}
-        onToggle={() => togglePin(threadRef)}
+      <ThreadStarControl
+        starred={isStarred}
+        placement={starAtEnd ? "end" : "other"}
+        onToggle={() => onToggleStar(threadRef, !isStarred)}
       />
-    ) : showPin ? (
+    ) : showPreviewPin ? (
       <PinIcon
         aria-label={gt`Pinned`}
         role="img"
         className="size-3 shrink-0 fill-current text-muted-foreground/65"
       />
     ) : null;
+  const starredSettledBadge =
+    props.section === "starred" && thread.settledOverride === "settled" ? (
+      <span className="shrink-0 rounded bg-muted/70 px-1 py-0.5 text-2xs leading-none text-muted-foreground">
+        <T context="sidebar badge">Settled</T>
+      </span>
+    ) : null;
 
   const endControls = (
     <>
-      {pinAtEnd ? pinIndicator : null}
+      {starAtEnd ? starIndicator : null}
       {props.onRemoveRecent && !sortable?.isDragging && !props.preview ? (
         <SharedTooltipTrigger
           label={gt`Remove from Recent`}
@@ -1405,7 +1362,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     </>
   );
 
-  const showSettleLabel = variant === "card" && !pinAtEnd;
+  const showSettleLabel = variant === "card" && !starAtEnd;
   const threadActions = (
     <>
       {showSnoozeButton ? (
@@ -1953,7 +1910,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             ) : multiline ? (
               titleLineItems
             ) : null}
-            {pinAtEnd ? null : pinIndicator}
+            {starAtEnd ? null : starIndicator}
+            {starredSettledBadge}
             {hostPressureIcon}
             {multiline || !shows("terminals") ? null : terminalStatusIcon}
             {multiline || !shows("issues") ? null : issueBadge}
@@ -2185,7 +2143,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
             >
               {draftIndicator}
               {renderLine("top", topTokens.slice(0, leadingTopTokens))}
-              {pinAtEnd ? null : pinIndicator}
+              {starAtEnd ? null : starIndicator}
               {hostPressureIcon}
               {renderLine("top", topTokens.slice(leadingTopTokens))}
             </div>
@@ -2289,8 +2247,7 @@ const scrollHighlightedResultIntoView = (node: HTMLLIElement | null) => {
 
 export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   pinningSupported: boolean;
-  onPin: (threadRef: ScopedThreadRef) => void;
-  onUnpin: (threadRef: ScopedThreadRef) => void;
+  onToggleStar: (threadRef: ScopedThreadRef, starred: boolean) => void;
   isSettled: boolean;
   thread: SidebarThreadSummary;
   project: EnvironmentProject | null;
@@ -2320,7 +2277,8 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     useThreadShell(scopeThreadRef(props.thread.environmentId, props.thread.id)) ?? props.thread;
   const canOperate = useEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope);
   const displayTitle = thread.title;
-  const showPin = props.pinningSupported && canOperate;
+  const isStarred = isThreadStarred(thread.tags);
+  const showStar = props.pinningSupported && canOperate;
   const status = resolveThreadListRowStatus(thread);
   const threadRef = scopeThreadRef(thread.environmentId, thread.id);
   const sideChats = useRunningSideChats(threadRef, status !== "ready");
@@ -2378,66 +2336,66 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
     addFolders: () => {},
   });
   return (
-    <li
-      ref={props.scrollIntoView ? scrollHighlightedResultIntoView : undefined}
-      role="presentation"
-      className="group/search-result relative list-none"
-      {...fileDropHandlers}
+    <ThreadHoverCardTrigger
+      showReply
+      card={
+        <SidebarThreadTooltip
+          thread={checkoutThread}
+          displayTitle={displayTitle}
+          onOpen={props.onSelect}
+          project={props.project}
+          branchMismatch={branchMismatch}
+        />
+      }
+      render={
+        <li
+          ref={props.scrollIntoView ? scrollHighlightedResultIntoView : undefined}
+          role="presentation"
+          className="group/search-result relative list-none"
+          {...fileDropHandlers}
+        />
+      }
     >
-      <ThreadHoverCardTrigger
-        showReply
-        card={
-          <SidebarThreadTooltip
-            thread={checkoutThread}
-            displayTitle={displayTitle}
-            onOpen={props.onSelect}
-            project={props.project}
-            branchMismatch={branchMismatch}
-          />
-        }
-        render={
-          <button
-            ref={rowRef}
-            id={props.resultId}
-            type="button"
-            role="option"
-            tabIndex={-1}
-            aria-selected={props.isHighlighted}
-            aria-current={accessibility.current}
-            aria-describedby={`${props.resultId}-pr`}
-            aria-label={accessibility.label}
-            {...dragListeners}
-            onMouseMove={props.onHighlight}
-            // Focus stays in the search box, as for Enter. A focused result would lose focus as
-            // the results close, and its recovery scrolls the list away from the opened thread.
-            // dnd-kit ignores a prevented press, so the drag listener runs first.
-            onPointerDown={(event) => {
-              dragListeners?.onPointerDown?.(event);
-              event.preventDefault();
-            }}
-            onClick={props.onSelect}
-            onContextMenu={(event) => {
-              event.preventDefault();
-              props.onContextMenu(
-                threadRef,
-                { x: event.clientX, y: event.clientY },
-                contextMenuSourceOf(event),
-              );
-            }}
-            className={cn(
-              "group/sidebar-row group/v2-row flex min-h-7 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
-              showPin &&
-                (thread.pinnedAt != null
-                  ? "pe-8"
-                  : "group-any-hover/search-result:pe-8 group-has-[:focus-visible]/search-result:pe-8 [@media(any-hover:none)]:pe-8"),
-              props.isHighlighted || props.isRouteActive
-                ? "bg-sidebar-row-active text-sidebar-foreground"
-                : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
-              isFileDragOver && "ring-1 ring-inset ring-primary/70",
-              isFileDragOver && !props.isRouteActive && "bg-sidebar-row-hover",
-            )}
-          />
-        }
+      <button
+        ref={rowRef}
+        id={props.resultId}
+        type="button"
+        role="option"
+        tabIndex={-1}
+        aria-selected={props.isHighlighted}
+        aria-current={accessibility.current}
+        aria-describedby={`${props.resultId}-pr`}
+        aria-label={accessibility.label}
+        {...dragListeners}
+        onMouseMove={props.onHighlight}
+        // Focus stays in the search box, as for Enter. A focused result would lose focus as
+        // the results close, and its recovery scrolls the list away from the opened thread.
+        // dnd-kit ignores a prevented press, so the drag listener runs first.
+        onPointerDown={(event) => {
+          dragListeners?.onPointerDown?.(event);
+          event.preventDefault();
+        }}
+        onClick={props.onSelect}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          props.onContextMenu(
+            threadRef,
+            { x: event.clientX, y: event.clientY },
+            contextMenuSourceOf(event),
+          );
+        }}
+        className={cn(
+          "group/sidebar-row group/v2-row flex min-h-7 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1 text-left text-sm outline-none",
+          showStar &&
+            (isStarred
+              ? "pe-8"
+              : "group-any-hover/search-result:pe-8 group-has-[:focus-visible]/search-result:pe-8 [@media(any-hover:none)]:pe-8"),
+          props.isHighlighted || props.isRouteActive
+            ? "bg-sidebar-row-active text-sidebar-foreground"
+            : "text-sidebar-muted-foreground/75 hover:bg-sidebar-row-hover hover:text-sidebar-foreground",
+          isFileDragOver && "ring-1 ring-inset ring-primary/70",
+          isFileDragOver && !props.isRouteActive && "bg-sidebar-row-hover",
+        )}
       >
         {props.project ? (
           <ProjectFavicon
@@ -2499,16 +2457,16 @@ export const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props
             />
           ) : null}
         </span>
-      </ThreadHoverCardTrigger>
-      {showPin ? (
+      </button>
+      {showStar ? (
         <span className="absolute end-2.5 top-2 flex items-center">
-          <ThreadPinControl
-            pinned={thread.pinnedAt != null}
+          <ThreadStarControl
+            starred={isStarred}
             placement="search"
-            onToggle={() => (thread.pinnedAt != null ? props.onUnpin : props.onPin)(threadRef)}
+            onToggle={() => props.onToggleStar(threadRef, !isStarred)}
           />
         </span>
       ) : null}
-    </li>
+    </ThreadHoverCardTrigger>
   );
 });

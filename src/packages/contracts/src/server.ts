@@ -81,7 +81,16 @@ export type ProviderIpHost = typeof ProviderIpHost.Type;
 export const ProviderIpTarget = Schema.Union([ProviderIpHost, Schema.Literal("gemini")]);
 export type ProviderIpTarget = typeof ProviderIpTarget.Type;
 export const PROVIDER_IP_SOURCES = ["IPfastcheck", "IPQuery", "ips.al", "IPOK"] as const;
+const ProviderIpDetail = Schema.Struct({
+  source: Schema.Literals(PROVIDER_IP_SOURCES),
+  scoredAt: Schema.Number,
+  signals: Schema.Array(Schema.Literals(["hosting", "proxy", "vpn", "tor", "abuse", "limited"])),
+  via: Schema.optionalKey(Schema.Array(Schema.Literals(["proxycheck", "AbuseIPDB"]))),
+});
+export type ProviderIpDetail = typeof ProviderIpDetail.Type;
 export const ProviderIpReputation = Schema.Struct({
+  details: Schema.optionalKey(Schema.Array(ProviderIpDetail)),
+  rateLimited: Schema.optionalKey(Schema.Array(Schema.Literals(PROVIDER_IP_SOURCES))),
   reference: Schema.optionalKey(Schema.Literals(["both", "chatgpt.com", "api.anthropic.com"])),
   scores: Schema.Record(
     Schema.Literals(PROVIDER_IP_SOURCES),

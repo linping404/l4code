@@ -14,6 +14,7 @@ import {
   EnvironmentAuthorizationError,
   EnvironmentId,
   type ScopedThreadRef,
+  THREAD_STARRED_TAG,
   ThreadId,
   sessionGrantsScope,
 } from "@t3tools/contracts";
@@ -317,6 +318,9 @@ export function useThreadActions() {
     reportFailure: false,
   });
   const setThreadAutoSettleMutation = useOrchestrationCommand(threadEnvironment.setAutoSettle, {
+    reportFailure: false,
+  });
+  const setThreadTagMutation = useOrchestrationCommand(threadEnvironment.setTag, {
     reportFailure: false,
   });
   const reorderPinnedThreadMutation = useOrchestrationCommand(threadEnvironment.reorderPin, {
@@ -905,6 +909,46 @@ export function useThreadActions() {
     return result;
   };
 
+  const setThreadStarred = async (target: ScopedThreadRef, starred: boolean) => {
+    const permissionFailure = threadOperationFailure(target);
+    if (permissionFailure) return permissionFailure;
+    if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
+      return AsyncResult.failure(
+        Cause.fail(
+          new ThreadPinningUnsupportedError({
+            environmentId: target.environmentId,
+            threadId: target.threadId,
+          }),
+        ),
+      );
+    }
+    const wasArchived =
+      readThreadShell(target) === null || readArchivedThreadShell(target) !== null;
+    const result = await setThreadTagMutation({
+      environmentId: target.environmentId,
+      input: { threadId: target.threadId, tag: THREAD_STARRED_TAG, tagged: starred },
+    });
+    if (result._tag === "Success") {
+      if (wasArchived) refreshArchivedThreadsForEnvironment(target.environmentId);
+      if (starred) {
+        announce(m(msg("Starred 1 thread")));
+      } else {
+        const toastId = toastManager.add({
+          title: m(msg("Removed from starred")),
+          timeout: 5000,
+          actionProps: {
+            children: m(msg("Undo")),
+            onClick: () => {
+              toastManager.close(toastId);
+              void setThreadStarred(target, true);
+            },
+          },
+        });
+      }
+    }
+    return result;
+  };
+
   const unpinThread = async (target: ScopedThreadRef) => {
     if (!readEnvironmentServerConfigLoaded(target.environmentId)) {
       return AsyncResult.failure(
@@ -1189,6 +1233,7 @@ export function useThreadActions() {
     unsnoozeThread,
     pinThread,
     unpinThread,
+    setThreadStarred,
     confirmAndUnpinThread,
     requestUnpinConfirmation,
     requestThreadGroupUnpinConfirmation,

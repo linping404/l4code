@@ -21,6 +21,7 @@ import {
   useComposerDraftStore,
 } from "~/composerDraftStore";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { refreshArchivedThreadsForEnvironment } from "~/lib/archivedThreadsState";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
@@ -1200,4 +1201,61 @@ it("selects a text generator for draft enhancement and turns it off independentl
     mode: "off",
     model: { instanceId: "fixture" },
   });
+});
+
+it("opens an archived thread read-only from settings without unarchiving, and unarchives on demand", async () => {
+  const archived = {
+    ...threadWithHistory("archived-readonly", 1),
+    title: "Archived design notes",
+    archived: true as const,
+    tags: ["starred"],
+  };
+  using _environment = installFakeEnvironment([archived], { acceptCommands: true });
+  refreshArchivedThreadsForEnvironment(ENVIRONMENT_ID);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+
+  const router = getRouter(createMemoryHistory({ initialEntries: ["/settings/archived"] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+
+  const archivedTitleButton = page.getByRole("button", { name: "Archived design notes" });
+  await expect.element(archivedTitleButton).toBeVisible();
+  await userEvent.click(archivedTitleButton);
+
+  await expect.poll(() => router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${archived.id}`);
+  await expect.element(page.getByText("Answer 0 for archived-readonly.")).toBeVisible();
+  await expect.element(page.getByTestId("archived-thread-bar")).toBeVisible();
+  await expect.element(page.getByTestId("composer-editor")).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Thread actions for Archived design notes" }))
+    .toBeVisible();
+  expect(
+    dispatchedCommands().filter(
+      (command) => command.type === "thread.unarchive" || command.type === "thread.visit",
+    ),
+  ).toEqual([]);
+
+  // 侧栏「已收藏」展开后应高亮当前只读查看的已归档会话。
+  const starredToggle = page.getByTestId("sidebar-starred-shelf-toggle");
+  await expect.element(starredToggle).toBeVisible();
+  if (starredToggle.element().getAttribute("aria-expanded") !== "true") {
+    await userEvent.click(starredToggle);
+  }
+  const archivedStarredRow = page.getByTestId("sidebar-row-archived-starred");
+  await expect.element(archivedStarredRow).toHaveAttribute("aria-current", "page");
+  await expect.element(archivedStarredRow).toHaveAttribute("data-active", "true");
+
+  await userEvent.click(page.getByRole("button", { name: "Unarchive and continue" }));
+  await expect
+    .poll(() =>
+      dispatchedCommands().some(
+        (command) => command.type === "thread.unarchive" && command.threadId === archived.id,
+      ),
+    )
+    .toBe(true);
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  await expect.element(page.getByTestId("archived-thread-bar")).not.toBeInTheDocument();
 });

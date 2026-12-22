@@ -2,6 +2,10 @@ name: L4 Code release assets
 on:
   workflow_dispatch:
     inputs:
+      all_platforms:
+        description: "Include macOS and Linux alongside Windows x64"
+        type: boolean
+        default: false
       build:
         description: "Desktop workflow run ID"
         required: true
@@ -23,6 +27,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      ALL_PLATFORMS: ${{ inputs.all_platforms }}
       BUILD: ${{ inputs.build }}
       TAG: ${{ inputs.tag }}
     steps:
@@ -33,7 +38,7 @@ jobs:
           test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
           test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$GITHUB_SHA"
           gh api "repos/$GH_REPO/actions/runs/$BUILD" > run.json
-          jq -e --arg repo "$GH_REPO" '.head_repository.full_name == $repo and .path == ".github/workflows/desktop.yml" and .event == "push"' run.json
+          jq -e --arg repo "$GH_REPO" '.head_repository.full_name == $repo and .path == ".github/workflows/desktop.yml" and (.event == "push" or (.event == "workflow_dispatch" and .head_branch == "main"))' run.json
           sha="$(jq -r .head_sha run.json)"
           gh api "repos/$GH_REPO/compare/$sha...$GITHUB_SHA" > diff.json
           # 允许构建完成后补充截图和文字，构建输入必须一致。
@@ -57,14 +62,16 @@ jobs:
             cp "$job/$file" "$job/$file.sha256" verified/
           }
           collect windows-x64 windows-x64.zip
-          collect linux-x64 linux-x64.AppImage
-          collect linux-x64 linux-x64.deb
-          collect macos-x64 macos-x64.dmg
-          if jq -e 'any(.jobs[]; .name == "macos-arm64" and .conclusion == "success")' jobs.json; then
-            collect macos-arm64 macos-arm64.dmg
-          else
-            # Intel 任务也会构建并验证 ARM 包。保留同一任务的校验文件。
-            collect macos-x64 macos-arm64.dmg
+          if [[ "$ALL_PLATFORMS" == "true" ]]; then
+            collect linux-x64 linux-x64.AppImage
+            collect linux-x64 linux-x64.deb
+            collect macos-x64 macos-x64.dmg
+            if jq -e 'any(.jobs[]; .name == "macos-arm64" and .conclusion == "success")' jobs.json; then
+              collect macos-arm64 macos-arm64.dmg
+            else
+              # Intel 任务也会构建并验证 ARM 包。保留同一任务的校验文件。
+              collect macos-x64 macos-arm64.dmg
+            fi
           fi
           sha256sum verified/*
       - name: Upload only to the existing draft

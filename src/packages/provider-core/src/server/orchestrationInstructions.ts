@@ -36,7 +36,7 @@ ${themeRouting ? THEME_ROUTING : ""}- T3 tools may load late. Try the name once 
 
 - Read each \`html_render\` result. Copy its exact marker once on a line by itself in your final reply, next to the passage it illustrates. Separate charts by topic. Use inline links so each passage stands on its own.
 - Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
-- Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
+- Never use \`preview_*\` unasked to verify or show edits. Use the chosen browser for browser work requested this turn, including recordings and work on a named page or tab. Otherwise use web fetch or search for public pages. Don't replay earlier preview calls. Before replying, close tabs you opened unless the user asked for them or uses them.`,
 ];
 
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
@@ -48,7 +48,9 @@ export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
 ## T3 Code browser
 
-When browser work was asked, \`preview_*\` is the browser you share with the user: \`preview_status\` first, then \`preview_open\` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or \`preview_open\` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.
+Honor the user's choice of browser, tab, profile and account. Reuse the relevant signed-in session. Logins can differ. Ask if the choice is unclear and matters. If the required session is unavailable, explain and offer alternatives. Never silently change accounts or sessions.
+
+For other browser work, default to T3 preview. In preview, use \`preview_status\` first, then \`preview_open\` if no suitable tab can be automated. Prefer snapshot locators over coordinates. Leave preview only on request, missing tools, unsupported \`preview_open\` or two failed calls on one step. Quote any error and check the outcome before retrying a write.
 `;
 
 const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot", "device_close"];

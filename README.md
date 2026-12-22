@@ -4,9 +4,11 @@
 
 **让 AI 承担更多工作，让人工作得更舒服。**
 
-[English](README.en.md) · [功能一览](#二l4-code-带来了什么) · [下载桌面版](https://github.com/linping404/l4code/releases/latest) · [让 Agent 帮你安装](#三让-agent-帮你安装) · [隐私说明](PRIVACY.md) · [反馈问题](https://github.com/linping404/l4code/issues)
+[English](README.en.md) · [功能一览](#二l4-code-带来了什么) · [下载 Windows 版](https://github.com/linping404/l4code/releases/latest) · [让 Agent 帮你安装](#三让-agent-帮你安装) · [隐私说明](PRIVACY.md) · [反馈问题](https://github.com/linping404/l4code/issues)
 
 L4 Code 是一款开源、跨平台的 AI 编程工作台，也是 [T3 Code](https://github.com/pingdotgg/t3code) 的非官方增强版。你可以在同一个窗口里集中管理多个项目的 Codex、Claude Code 等 AI 编程会话。
+
+v0.2.4 仅提供 [Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest)。macOS 和 Linux 可下载 [v0.2.2 历史安装包](https://github.com/linping404/l4code/releases/tag/v0.2.2) 或从源码构建。
 
 同时推进多项任务时，把鼠标悬停在其他会话上就能预览并回复，无需离开当前会话。跨项目置顶、AI 会话主题整理和项目便签帮你跟踪进度，减少来回切换时的注意力消耗。
 
@@ -237,6 +239,8 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 - <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **出口 IP 评分**　在侧栏手动查询或开启定时检测。Codex 和 Claude Code 探测官方域名，Gemini 参考 ChatGPT 和 Claude 的出口。同时查询四家评分站，显示有效得分的平均值和各站明细。
 - <img src="screenshots/new.png" width="33" height="16" alt="NEW"> **休息提醒**　连续使用电脑 45 分钟后，桌面端会发一条静音通知。离开满 5 分钟，回来后重新计时。
 
+在侧栏或搜索结果中点击星标即可收藏会话。打开已归档会话时可以只读查看、查找和复制消息，无需先取消归档。
+
 常用选项集中在「设置 → L4 Code 增强」。侧栏左下角默认提醒 L4 Code 新版本，也可在「设置 → 关于」手动检查；正式版校验离线 Ed25519 签名清单与安装包摘要后即可一键更新重启。
 
 > **模型请求**　AI 会话主题和自动更新标题默认开启，可能额外消耗额度，可在「设置 → 会话」关闭。提示词增强默认手动触发，开启自动模式后，停笔就可能发送尚未提交的草稿正文。[了解数据使用方式](PRIVACY.md)
@@ -263,12 +267,20 @@ Keep existing threads and settings. Never force-quit the app or bypass security 
 Launch the app and report the version, installation path and verification result.
 ```
 
-## 四、下载 L4 Code 0.2.3
+## 四、下载 L4 Code 0.2.4
 
 | 平台 | 下载与校验 | 安装方式 |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-windows-x64.zip.sha256) | 完整解压到固定独立目录（如 `%LOCALAPPDATA%\Programs\L4 Code\`），启动 `L4 Code.exe` |
-| macOS · Apple Silicon | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-arm64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-arm64.dmg.sha256) | 打开磁盘映像，拖入「应用程序」 |
-| macOS · Intel | [dmg](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-x64.dmg) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-macos-x64.dmg.sha256) | 选择 x64 版本，拖入「应用程序」 |
-| Linux x64 · AppImage | [AppImage](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.AppImage) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.AppImage.sha256) | 添加执行权限后运行，后续可原地一键升级 |
-| Linux x64 · DEB | [deb](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.deb) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.3/L4-Code-0.2.3-linux-x64.deb.sha256) | 在 Ubuntu 24.04 上用系统安装器打开 |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.4/L4-Code-0.2.4-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.4/L4-Code-0.2.4-windows-x64.zip.sha256) | 完整解压到固定独立目录（如 `%LOCALAPPDATA%\Programs\L4 Code\`），启动 `L4 Code.exe` |
+
+### macOS 和 Linux
+
+[下载 v0.2.2 历史安装包](https://github.com/linping404/l4code/releases/tag/v0.2.2)，可选 Apple Silicon、Intel Mac 或 Linux x64（AppImage、DEB）。旧版不含本次新增功能。由于本次没有对应安装包，v0.2.2 在这两个平台手动检查更新时可能提示检查失败，不影响继续使用。**v0.2.4 未在 macOS 和 Linux 上构建实测。**
+
+如需自行构建，请在目标系统安装 Git、PowerShell 7.2 以上版本、Node.js 26.14.0、pnpm 12.26.0、Rust（含 Cargo）和本机编译工具。Linux 系统依赖见[桌面构建工作流](.github/workflows/desktop.yml)。在新目录中执行以下命令。[Build.ps1](Build.ps1) 会下载固定版本的上游源码，覆盖定制文件，将安装包和 SHA-256 校验文件写入 `out/`。
+
+```sh
+git clone --branch v0.2.4 --depth 1 https://github.com/linping404/l4code.git
+cd l4code
+pwsh -File ./Build.ps1
+```

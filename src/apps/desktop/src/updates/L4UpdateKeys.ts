@@ -117,7 +117,9 @@ export function verifySignedL4Manifest(
     typeof m.minSelfUpdateFrom !== "string" ||
     !STABLE_VERSION_RE.test(m.minSelfUpdateFrom) ||
     !m.assets ||
-    typeof m.assets !== "object"
+    typeof m.assets !== "object" ||
+    Array.isArray(m.assets) ||
+    Object.keys(m.assets).length === 0
   ) {
     throw new L4ManifestVerificationError({
       reason: "Release manifest version or structure mismatch",

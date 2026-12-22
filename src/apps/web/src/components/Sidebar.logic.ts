@@ -491,7 +491,7 @@ export function resolveSidebarSweepKeys(
 export function sidebarThreadKeyAtY(
   list: HTMLElement,
   y: number,
-  section: SidebarSection | "recent",
+  section: SidebarSection | "recent" | "starred",
 ): string | null {
   const viewport = list.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
   const pinned =

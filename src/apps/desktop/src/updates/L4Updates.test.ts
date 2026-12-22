@@ -162,6 +162,45 @@ describe("L4 Code signed manifest verification", () => {
     expect(() => verifySignedL4Manifest(s1.raw, wrongSig, version, publicKeys)).toThrow();
   });
 
+  it("offers a Windows-only release exclusively on Windows and rejects empty manifests", async () => {
+    const { publicKeys, sign } = makeTestKeys();
+    const empty = sign(makeManifestObj({ assets: {} }));
+    expect(() => verifySignedL4Manifest(empty.raw, empty.sigText, version, publicKeys)).toThrow();
+    const win = l4Target("win32", "x64", false)!;
+    const name = `L4-Code-${version}-windows-x64.zip`;
+    const { raw, sigText } = sign(
+      makeManifestObj({
+        assets: { [win.key]: { name, size: payload.byteLength, sha256: payloadSha } },
+      }),
+    );
+    const base = "https://github.com/linping404/l4code/releases/";
+    const url = `${base}download/v${version}/L4-Code-${version}-release.json`;
+    const http = makeMockHttp({
+      [base + "latest"]: () => ({
+        status: 302,
+        location: tagPrefix + version,
+        contentLength: null,
+      }),
+      [url]: () => ({ status: 200, location: null, contentLength: raw.length, body: raw }),
+      [url + ".sig"]: () => ({
+        status: 200,
+        location: null,
+        contentLength: sigText.length,
+        body: Buffer.from(sigText),
+      }),
+    });
+    const opts = {
+      signal: new AbortController().signal,
+      http,
+      publicKeys,
+      currentVersion: "0.2.3",
+    };
+    await expect(checkSignedL4Release({ ...opts, target: win })).resolves.toMatchObject({ name });
+    for (const other of [target, l4Target("darwin", "arm64", false)!]) {
+      await expect(checkSignedL4Release({ ...opts, target: other })).resolves.toBeUndefined();
+    }
+  });
+
   it("rejects invalid release locations and unexpected redirect hosts", async () => {
     expect(l4Version(tagPrefix + version, "0.2.3")).toBe(version);
     expect(l4Version(`${tagPrefix}0.1.0`, "0.2.3")).toBeUndefined();

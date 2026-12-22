@@ -252,7 +252,9 @@ import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@t3tools/shared/key
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
 import { cn } from "~/lib/utils";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
-import { toastManager } from "./ui/toast";
+import { stackedThreadToast, toastManager } from "./ui/toast";
+import { useArchivedProject } from "../lib/archivedThreadsState";
+import { useThreadActions } from "../hooks/useThreadActions";
 import { projectScriptIdFromCommand } from "~/projectScripts";
 import { newMessageId } from "~/lib/utils";
 import {
@@ -359,6 +361,7 @@ import type { AssistantCitationRequest } from "./chat/AssistantCitationSource";
 import { useCitedHistory } from "./chat/citationProcedure";
 import type { MessagesTimelineHistoryControls } from "./chat/MessagesTimeline";
 import { ThreadTimeline } from "./chat/ThreadTimeline";
+import { ArchivedThreadBar } from "./chat/ArchivedThreadBar";
 import { NativeChildWorkDialog } from "./chat/NativeChildWorkDialog";
 import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
@@ -675,6 +678,13 @@ export default function ChatView(props: ChatViewProps) {
           updatedAt: fallbackUpdatedAt,
           lastVisitedAt: fallbackLastVisitedAt,
         });
+  const isArchivedThread =
+    serverThreadShell !== null
+      ? serverThreadShell.archivedAt !== null
+      : serverProjection?.thread.archivedAt != null;
+  const canMutateThread = canOperateThread && !isArchivedThread;
+  const { unarchiveThread } = useThreadActions();
+  const [unarchivingThreadKey, setUnarchivingThreadKey] = useState<string | null>(null);
   const promptRef = useRef("");
   const localComposerRef = useRef<ChatComposerHandle | null>(null);
   const composerRef = useComposerHandleContext() ?? localComposerRef;
@@ -1400,14 +1410,22 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadEnvironmentId !== undefined && activeThreadProjectId !== undefined
       ? scopeProjectRef(activeThreadEnvironmentId, activeThreadProjectId)
       : null;
-  const activeProject = useProject(activeProjectRef);
+  const liveActiveProject = useProject(activeProjectRef);
+  const archivedActiveProject = useArchivedProject(
+    liveActiveProject === null && isArchivedThread ? activeProjectRef : null,
+  );
+  const activeProject = liveActiveProject ?? archivedActiveProject;
   const canMoveWorkspace = useAtomValue(canMoveThreadWorkspaceAtom(environmentId));
   const workspacePath = activeThread?.worktreePath ?? activeProject?.workspaceRoot;
   const missingPath = missingWorkspacePath(serverRuntime?.lastError);
   const workspaceError =
-    missingPath !== undefined || serverRuntime?.lastErrorCode === WORKSPACE_MISSING_ERROR_CODE;
+    !isArchivedThread &&
+    (missingPath !== undefined || serverRuntime?.lastErrorCode === WORKSPACE_MISSING_ERROR_CODE);
   const workspaceRecovery = useEnvironmentQuery(
-    isServerThread && workspacePath !== undefined && missingPath === workspacePath
+    isServerThread &&
+      !isArchivedThread &&
+      workspacePath !== undefined &&
+      missingPath === workspacePath
       ? filesystemEnvironment.workspaceRecovery({
           environmentId,
           input: {
@@ -1419,6 +1437,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   const missingWorkspace =
     isServerThread &&
+    !isArchivedThread &&
     workspacePath !== undefined &&
     missingPath === workspacePath &&
     // A failed check, such as on a connection without filesystem read, must not block sending.
@@ -1429,7 +1448,7 @@ export default function ChatView(props: ChatViewProps) {
           changeProject: !activeThread?.worktreePath && activeProject?.isScratch !== true,
           canMove:
             canMoveWorkspace &&
-            canOperateThread &&
+            canMutateThread &&
             activeThreadShell?.archivedAt === null &&
             activeThreadShell.lineage.relationshipToParent !== "subagent" &&
             threadCanStartHandoff(activeThreadShell.handoff),
@@ -1670,7 +1689,7 @@ export default function ChatView(props: ChatViewProps) {
     providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
     activeProviderStatus;
   const supportsConversationRollback =
-    canOperateThread &&
+    canMutateThread &&
     conversationProviderStatus !== null &&
     conversationProviderStatus.supportsConversationRollback !== false;
   const phase = derivePhase(activeRuntime);
@@ -2138,7 +2157,8 @@ export default function ChatView(props: ChatViewProps) {
     turnDiffSummaries.some((summary) => summary.repositories !== undefined);
   // Provider-native subagents cannot take messages; approvals and questions go to the top-level parent.
   const showProviderSubagentBar = isProviderSubagent;
-  const composerMounted = !showProviderSubagentBar;
+  const showArchivedThreadBar = isArchivedThread && !showProviderSubagentBar;
+  const composerMounted = !showProviderSubagentBar && !showArchivedThreadBar;
   const providerSubagentModels = selectedProviderEntry?.models ?? EMPTY_PROVIDER_MODELS;
   // Providers can report dated model ids or aliases.
   const providerSubagentModelSlug = selectedProviderEntry
@@ -2164,6 +2184,7 @@ export default function ChatView(props: ChatViewProps) {
         );
   const showComposerContextStrip =
     !embedded &&
+    !isArchivedThread &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
@@ -2228,8 +2249,47 @@ export default function ChatView(props: ChatViewProps) {
 
   const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
     useComposerFocus(composerRef);
+  const isUnarchivingThread =
+    unarchivingThreadKey !== null && unarchivingThreadKey === activeThreadKey;
+  const handleUnarchiveActiveThread = async () => {
+    if (
+      !activeThreadRef ||
+      !isArchivedThread ||
+      isUnarchivingThread ||
+      !readEnvironmentScope(activeThreadRef.environmentId, AuthOrchestrationOperateScope)
+    ) {
+      return;
+    }
+    const threadKey = scopedThreadKey(activeThreadRef);
+    setUnarchivingThreadKey(threadKey);
+    const result = await unarchiveThread(activeThreadRef);
+    setUnarchivingThreadKey((current) => (current === threadKey ? null : current));
+    if (result._tag === "Failure") {
+      if (!isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Failed to unarchive thread`,
+            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          }),
+        );
+      }
+      return;
+    }
+    if (currentRouteThreadKeyRef.current === routeThreadKey && !isCoarsePointer) {
+      window.requestAnimationFrame(() => {
+        if (currentRouteThreadKeyRef.current === routeThreadKey) {
+          scheduleComposerFocusStable();
+        }
+      });
+    }
+  };
+  const handleUnarchiveActiveThreadStable = useStableCallback(() => {
+    void handleUnarchiveActiveThread();
+  });
   const canInterruptRunningThread =
-    canOperateThread && deriveCanInterruptRunningThread(activeThread !== undefined, activeRuntime);
+    canMutateThread && deriveCanInterruptRunningThread(activeThread !== undefined, activeRuntime);
   const onInterrupt = async () => {
     if (
       !activeThread ||
@@ -2251,8 +2311,11 @@ export default function ChatView(props: ChatViewProps) {
   const onInterruptStable = useStableCallback(onInterrupt);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- window listener for the desktop snapshot event that focuses the composer
   useEffect(
-    () => (embedded || poppedOut ? undefined : subscribeSnapShotComposerFocus(focusComposerStable)),
-    [embedded, poppedOut, focusComposerStable],
+    () =>
+      embedded || poppedOut || isArchivedThread
+        ? undefined
+        : subscribeSnapShotComposerFocus(focusComposerStable),
+    [embedded, poppedOut, isArchivedThread, focusComposerStable],
   );
   const insertArtifactTemplate = (template: CodexArtifactTemplate) => {
     const composer = composerRef.current;
@@ -2598,7 +2661,7 @@ export default function ChatView(props: ChatViewProps) {
   useFocusComposerOnThreadOpen(
     activeThreadRef,
     workspaceLayoutElement,
-    !embedded,
+    !embedded && !isArchivedThread,
     terminalUiState.terminalOpen,
     isCoarsePointer ? ignoreComposerFocus : focusComposerStable,
   );
@@ -2607,6 +2670,7 @@ export default function ChatView(props: ChatViewProps) {
   useEffect(() => {
     if (
       embedded ||
+      isArchivedThread ||
       !activeThread?.id ||
       terminalUiState.terminalOpen ||
       isMobileViewport ||
@@ -2641,6 +2705,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThread?.id,
     embedded,
     focusComposerStable,
+    isArchivedThread,
     isCoarsePointer,
     isMobileViewport,
     terminalUiState.terminalOpen,
@@ -2720,14 +2785,15 @@ export default function ChatView(props: ChatViewProps) {
       ? (draftThread?.worktreeRepositories ?? rememberedWorktreeRepositories)
       : undefined,
   }).strategyRepositories;
-  const localCheckoutBranchMismatch = isServerThread
-    ? resolveLocalCheckoutBranchMismatch({
-        effectiveEnvMode: envMode,
-        activeWorktreePath,
-        activeThreadBranch,
-        currentGitBranch: gitStatusQuery.data?.refName ?? null,
-      })
-    : null;
+  const localCheckoutBranchMismatch =
+    isServerThread && !isArchivedThread
+      ? resolveLocalCheckoutBranchMismatch({
+          effectiveEnvMode: envMode,
+          activeWorktreePath,
+          activeThreadBranch,
+          currentGitBranch: gitStatusQuery.data?.refName ?? null,
+        })
+      : null;
   const publishComposerOverlayHeight = (height: number) => {
     const nextHeight = Math.ceil(height);
     if (nextHeight <= 0) return;
@@ -2908,7 +2974,8 @@ export default function ChatView(props: ChatViewProps) {
     environmentId,
     routeThreadKey,
     currentRouteThreadKeyRef,
-    canOperateThread,
+    canOperateThread: canMutateThread,
+    isArchivedThread,
     clientSettingsHydrated,
     activeThread,
     activeThreadId,
@@ -2968,7 +3035,7 @@ export default function ChatView(props: ChatViewProps) {
     freshSessionPending,
   );
   const compactThreadUnavailable =
-    !canOperateThread ||
+    !canMutateThread ||
     !activeThread ||
     !activeThreadHasCompactableConversation ||
     !activeProject ||
@@ -3302,6 +3369,7 @@ export default function ChatView(props: ChatViewProps) {
         if (next) onEnvironmentChangeStable(next.environmentId);
       },
       "thread.steerQueuedMessage": ({ event }) => {
+        if (isArchivedThread) return false;
         if (event.isComposing || event.keyCode === 229) return false;
         // Frozen dictation blurs the composer to the page; keep Ctrl+Enter free for dictation submit on non-Mac.
         if (
@@ -3318,6 +3386,7 @@ export default function ChatView(props: ChatViewProps) {
         return steerNextQueuedMessage(event.repeat);
       },
       "thread.editQueuedMessage": ({ event }) =>
+        !isArchivedThread &&
         routeKind !== "draft" &&
         composerRef.current?.isCaretAtStart() === true &&
         queuedRunsControlRef.current?.editLatest(event.repeat) === true,
@@ -3364,7 +3433,7 @@ export default function ChatView(props: ChatViewProps) {
     copyActiveThreadReferenceStable,
   ]);
 
-  usePasteToFocusComposer(embedded ? null : activeThreadId, composerRef);
+  usePasteToFocusComposer(embedded || isArchivedThread ? null : activeThreadId, composerRef);
   // A delegated task is a remote thread's subagent.
   const isSubagentThread =
     activeThread?.lineage.relationshipToParent === "subagent" || delegatedFrom !== null;
@@ -3373,7 +3442,7 @@ export default function ChatView(props: ChatViewProps) {
     !embedded &&
     // A pop-out shows one conversation.
     !poppedOut &&
-    canOperateThread &&
+    canMutateThread &&
     activeThread?.lineage.sideChat !== true &&
     !isSubagentThread &&
     serverConfig?.environment.capabilities.sideChats === true;
@@ -3631,10 +3700,7 @@ export default function ChatView(props: ChatViewProps) {
     openExpandedImagePreview(routeThreadKey, preview);
   });
   const canAttachPreviewFile =
-    canOperateThread &&
-    supportsAttachmentUploads &&
-    !isProviderSubagent &&
-    activeThreadRef !== null;
+    canMutateThread && supportsAttachmentUploads && !isProviderSubagent && activeThreadRef !== null;
   const onAttachPreviewFile = useStableCallback(async (readFile: () => Promise<File>) => {
     const draftKey = composerRef.current?.getAttachmentTargetKey();
     if (!canAttachPreviewFile || draftKey === undefined) return;
@@ -3703,7 +3769,7 @@ export default function ChatView(props: ChatViewProps) {
       <>
         <QueuedRunsControl
           ref={queuedRunsControlRef}
-          canOperateThread={canOperateThread}
+          canOperateThread={canMutateThread}
           steerShortcut={steerShortcut}
           editShortcutLabel={shortcutLabelForCommand(keybindings, "thread.editQueuedMessage", {
             context: { composerFocus: true },
@@ -3841,7 +3907,7 @@ export default function ChatView(props: ChatViewProps) {
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands pending sidebar file drops to the composer's imperative API once it mounts
   useEffect(() => {
-    if (pendingSidebarFileDrops.length === 0) return;
+    if (isArchivedThread || pendingSidebarFileDrops.length === 0) return;
     if (
       typeof composerDraftTarget === "string" ||
       !pendingSidebarFileDrops.some((drop) =>
@@ -3866,6 +3932,7 @@ export default function ChatView(props: ChatViewProps) {
     composerDraftTarget,
     composerRef,
     consumePendingFileDrop,
+    isArchivedThread,
     pendingSidebarFileDrops,
   ]);
 
@@ -4052,6 +4119,7 @@ export default function ChatView(props: ChatViewProps) {
               activeThreadEnvironmentId={activeThread.environmentId}
               activeThreadId={activeThread.id}
               isServerThread={isServerThread}
+              isArchivedThread={isArchivedThread}
               activeThreadTitle={activeThread.title}
               activeThreadLinkOrigin={
                 activeThreadShell?.linkOrigin == null
@@ -4063,7 +4131,9 @@ export default function ChatView(props: ChatViewProps) {
               onOpenThread={onOpenRelatedThreadStable}
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
               // A pop-out is pinned to its thread, so its project is a label there.
-              {...(poppedOut ? {} : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
+              {...(poppedOut || activeProject?.archivedAt != null
+                ? {}
+                : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
               {...(activeDraftLogicalProjectKey
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
@@ -4088,14 +4158,18 @@ export default function ChatView(props: ChatViewProps) {
             preview={canvasPreview}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
-            data-chat-workspace-drop-target="true"
-            onDragEnter={workspaceFileDropHandlers.onDragEnter}
-            onDragOver={workspaceFileDropHandlers.onDragOver}
-            onDragLeave={workspaceFileDropHandlers.onDragLeave}
-            onDrop={workspaceFileDropHandlers.onDrop}
+            data-chat-workspace-drop-target={isArchivedThread ? undefined : "true"}
+            {...(isArchivedThread
+              ? {}
+              : {
+                  onDragEnter: workspaceFileDropHandlers.onDragEnter,
+                  onDragOver: workspaceFileDropHandlers.onDragOver,
+                  onDragLeave: workspaceFileDropHandlers.onDragLeave,
+                  onDrop: workspaceFileDropHandlers.onDrop,
+                })}
           >
             <ThreadFind onClose={focusComposerStable} />
-            {isWorkspaceFileDragActive ? <WorkspaceFileDropOverlay /> : null}
+            {isWorkspaceFileDragActive && !isArchivedThread ? <WorkspaceFileDropOverlay /> : null}
             <ChatBannerLane
               environmentId={activeThread.environmentId}
               providerStatus={visibleProviderStatus}
@@ -4126,7 +4200,7 @@ export default function ChatView(props: ChatViewProps) {
                   heldApprovalRequestIds={heldApprovalRequestIds}
                   respondingRequestIds={respondingRequestIds}
                   onRespondToApproval={onRespondToApprovalStable}
-                  canOperateThread={canOperateThread}
+                  canOperateThread={canMutateThread}
                   threadDetailRef={routeThreadDetailRef}
                   entriesInput={timelineEntriesInput}
                   draftEntries={isServerThread ? null : draftTimelineEntries}
@@ -4135,13 +4209,13 @@ export default function ChatView(props: ChatViewProps) {
                   detailLoading={threadDetailLoading}
                   citationRequest={citationRequest}
                   citationHistory={citationHistory}
-                  onCiteAssistantText={citeAssistantTextStable}
+                  {...(isArchivedThread ? {} : { onCiteAssistantText: citeAssistantTextStable })}
                   getShortcutContext={getShortcutContextStable}
                   {...(sideChat.available && sideChatDisabledReason === null
                     ? { onAskAssistantTextInSideChat: askInSideChatStable }
                     : {})}
-                  onReplyToResponse={replyToResponseStable}
-                  {...(activeProject && !runsOutsideHostCheckout
+                  {...(isArchivedThread ? {} : { onReplyToResponse: replyToResponseStable })}
+                  {...(activeProject && !runsOutsideHostCheckout && !isArchivedThread
                     ? { onRunShellCommand: parentPanel?.runShellCommand ?? runShellCommandStable }
                     : {})}
                   isWorking={isWorking}
@@ -4203,7 +4277,7 @@ export default function ChatView(props: ChatViewProps) {
                   announceTurnStatus={!isProviderSubagent}
                   onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
                   // A fork would promote the side chat.
-                  {...(embedded ? {} : { onForkFromRun: onForkFromRunStable })}
+                  {...(embedded || isArchivedThread ? {} : { onForkFromRun: onForkFromRunStable })}
                   onOpenThread={onOpenRelatedThreadStable}
                   parentThreadLink={parentThreadLink}
                   workflowOpening={workflowOpening}
@@ -4211,8 +4285,12 @@ export default function ChatView(props: ChatViewProps) {
                   threadStartCheckpointAvailable={threadStartCheckpointAvailable}
                   availableRevertTurnCounts={availableRevertTurnCounts}
                   onRevertToTurnCount={onRevertTimelineTurnStable}
-                  onUseArtifactTemplate={insertArtifactTemplateStable}
-                  onSendAppMessage={sendAppMessageStable}
+                  {...(isArchivedThread
+                    ? {}
+                    : {
+                        onUseArtifactTemplate: insertArtifactTemplateStable,
+                        onSendAppMessage: sendAppMessageStable,
+                      })}
                   isRevertingCheckpoint={isRevertingCheckpoint}
                   onImageExpand={onExpandTimelineImageStable}
                   onFileOpen={openFileAttachmentStable}
@@ -4252,7 +4330,11 @@ export default function ChatView(props: ChatViewProps) {
               {...workspaceAreaProps(
                 "composer",
                 2,
-                showProviderSubagentBar ? "Subagent" : undefined,
+                showProviderSubagentBar
+                  ? "Subagent"
+                  : showArchivedThreadBar
+                    ? gt`Archived thread`
+                    : undefined,
               )}
               ref={(overlay: HTMLDivElement | null) => {
                 setComposerOverlayElement(overlay);
@@ -4347,6 +4429,14 @@ export default function ChatView(props: ChatViewProps) {
                                 }
                               />
                             ) : null}
+                            {showArchivedThreadBar ? (
+                              <ArchivedThreadBar
+                                archivedAt={activeThread.archivedAt}
+                                canOperate={canOperateThread}
+                                isUnarchiving={isUnarchivingThread}
+                                onUnarchive={handleUnarchiveActiveThreadStable}
+                              />
+                            ) : null}
                             {!composerMounted ? null : (
                               <ChatComposer
                                 metrics={
@@ -4372,7 +4462,7 @@ export default function ChatView(props: ChatViewProps) {
                                     />
                                   )
                                 }
-                                canOperateThread={canOperateThread}
+                                canOperateThread={canMutateThread}
                                 reportedModelSelection={reportedModelSelection}
                                 multipleModelSelections={multipleModelSelections}
                                 supportsMultipleModels={
@@ -4636,7 +4726,11 @@ export default function ChatView(props: ChatViewProps) {
               </div>
             </div>
 
-            {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser && !embedded ? (
+            {canOperatePreview &&
+            !isArchivedThread &&
+            activeThreadRef &&
+            activeEnvironmentServerBrowser &&
+            !embedded ? (
               <PreviewSessionSync threadRef={activeThreadRef} />
             ) : null}
             {activeThreadRef && shownPreviewMiniPlayer && !embedded ? (
@@ -4671,6 +4765,8 @@ export default function ChatView(props: ChatViewProps) {
                   projectId={detailsProjectId}
                   worktreePath={detailsWorktreePath}
                   isServerThread={isServerThread}
+                  isArchivedThread={isArchivedThread}
+                  activeProject={activeProject ?? null}
                   {...(draftId ? { draftId } : {})}
                   composerDraftTarget={composerDraftTarget}
                   activeProjectName={activeProject?.title}
@@ -4849,10 +4945,10 @@ export default function ChatView(props: ChatViewProps) {
         onConfirm={onConfirmRevertStable}
       />
       {embedded ? null : <LinkPullRequestDialogHost />}
-      {embedded || backgroundThread || poppedOut ? null : (
+      {embedded || backgroundThread || poppedOut || isArchivedThread ? null : (
         <ThreadHandoffFollower shell={activeThreadShell} />
       )}
-      <ThreadVisitWatermark threadRef={routeThreadRef} />
+      <ThreadVisitWatermark threadRef={routeThreadRef} trackVisit={!isArchivedThread} />
       <ExpandedImageDialogHost
         threadKey={routeThreadKey}
         onAttachFile={canAttachPreviewFile ? onAttachPreviewFile : undefined}

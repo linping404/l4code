@@ -2,7 +2,7 @@ import type { ProviderIpTarget } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import type * as Undici from "undici";
 import { loadUndici, makeHttp1Dispatcher } from "../outboundHttp.ts";
-import { checkIpReputation } from "./ipReputation.ts";
+import { checkIpReputation, type IpScoreCache } from "./ipReputation.ts";
 
 // 复用提供商进程的代理设置。独立连接池避免切换节点后复用旧隧道。
 export function makeProviderIpCheck(env: NodeJS.ProcessEnv) {
@@ -11,7 +11,8 @@ export function makeProviderIpCheck(env: NodeJS.ProcessEnv) {
     httpsProxy: env.https_proxy ?? env.HTTPS_PROXY ?? env.all_proxy ?? env.ALL_PROXY ?? "",
     noProxy: env.no_proxy ?? env.NO_PROXY ?? "",
   };
-  return (target: ProviderIpTarget) =>
+  const cache: IpScoreCache = {};
+  return (target: ProviderIpTarget, refresh = false) =>
     Effect.tryPromise({
       try: async (signal) => {
         const undici = loadUndici();
@@ -27,7 +28,7 @@ export function makeProviderIpCheck(env: NodeJS.ProcessEnv) {
               url as Undici.RequestInfo,
               { ...options, dispatcher } as Undici.RequestInit,
             )) as typeof fetch;
-          return await checkIpReputation(target, signal, request);
+          return await checkIpReputation(target, signal, request, cache, refresh);
         } finally {
           await dispatcher.destroy();
         }

@@ -22,6 +22,7 @@ import {
   ProjectId,
   ProviderInstanceId,
   RunId,
+  THREAD_STARRED_TAG,
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -46,6 +47,7 @@ import {
   persistClientSettingsPatch,
 } from "../hooks/useSettings";
 import { ensureLocalApi } from "../localApi";
+import { useArchivedThreadSnapshots } from "../lib/archivedThreadsState";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { I18nProvider } from "../i18n/I18nProvider";
@@ -85,6 +87,7 @@ vi.mock("./sidebar/SidebarThreadRow", { spy: true });
 vi.mock("../state/session", { spy: true });
 vi.mock("../state/use-orchestration-command", { spy: true });
 vi.mock("../localApi", { spy: true });
+vi.mock("../lib/archivedThreadsState", { spy: true });
 vi.mock("../state/terminalSessions", { spy: true });
 vi.mock(import("../state/server"), async (original) => {
   const { Atom } = await import("effect/reactivity");
@@ -817,7 +820,7 @@ describe("置顶区按发送时间跨项目排列", () => {
 });
 
 it.each([false, true])(
-  "置顶卡和项目行的图钉靠右对齐，悬停不移位也不与操作按钮重叠，多行模式 %s",
+  "置顶卡和项目行的收藏按钮靠右对齐，悬停不移位也不与操作按钮重叠，不再显示行内图钉，多行模式 %s",
   async (multiline) => {
     await using _viewport = await useDesktopViewport();
     using stack = new DisposableStack();
@@ -836,7 +839,8 @@ it.each([false, true])(
     const thread = {
       ...threadShell(web.id, 0),
       pinnedAt: web.createdAt,
-      title: "验证项目中较长的会话标题与右侧图钉",
+      tags: [THREAD_STARRED_TAG],
+      title: "验证项目中较长的会话标题与右侧收藏星标",
     };
     vi.mocked(useEnvironmentScope).mockReturnValue(true);
     vi.mocked(useProjects).mockReturnValue([web]);
@@ -866,26 +870,191 @@ it.each([false, true])(
     const rightInsets = [];
     for (const row of rows) {
       await userEvent.hover(screen.getByTestId("sidebar-pinned-shelf-toggle"));
-      const pin = row.getByRole("button", { name: "Unpin thread" });
-      expect(getComputedStyle(pin.element()).opacity).toBe("1");
-      const before = pin.element().getBoundingClientRect();
+      expect(row.element().querySelector('button[aria-label="Unpin thread"]')).toBeNull();
+      expect(row.element().querySelector('button[aria-label="Pin thread"]')).toBeNull();
+      const star = row.getByRole("button", { name: "Remove from starred" });
+      expect(getComputedStyle(star.element()).opacity).toBe("1");
+      const before = star.element().getBoundingClientRect();
       rightInsets.push(row.element().getBoundingClientRect().right - before.right);
       expect([before.width, before.height]).toEqual([24, 24]);
       await userEvent.hover(row);
-      const after = pin.element().getBoundingClientRect();
+      const after = star.element().getBoundingClientRect();
       expect([after.x, after.y]).toEqual([before.x, before.y]);
       const settle = row
         .getByRole("button", { name: "Settle thread" })
         .element()
         .getBoundingClientRect();
       expect(settle.right).toBeLessThanOrEqual(after.left);
-      expect(pin.element().contains(document.elementFromPoint(before.x + 12, before.y + 12))).toBe(
+      expect(star.element().contains(document.elementFromPoint(before.x + 12, before.y + 12))).toBe(
         true,
       );
     }
     expect(rightInsets[0]).toBe(rightInsets[1]);
   },
 );
+
+it("已收藏区位于已搞定上方，合并活跃、已搞定和已归档收藏，点击归档项直接只读打开并高亮，右键支持取消归档", async () => {
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const settings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(settings));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    boringSidebarEnabled: true,
+  });
+  window.localStorage.removeItem("t3code:sidebar:starred-expanded");
+  const web = project("web");
+  const activeStarred = {
+    ...threadShell(web.id, 0),
+    title: "Active starred",
+    tags: [THREAD_STARRED_TAG],
+  };
+  const settledStarred = {
+    ...threadShell(web.id, 1),
+    title: "Settled starred",
+    settledOverride: "settled" as const,
+    settledAt: "2026-01-01T00:05:00.000Z",
+    tags: [THREAD_STARRED_TAG],
+  };
+  const archivedStarredRaw = {
+    ...threadShell(web.id, 2).source,
+    title: "Archived starred",
+    archivedAt: threadShell(web.id, 2).source.createdAt,
+    tags: [THREAD_STARRED_TAG],
+  };
+  const command = vi.fn().mockResolvedValue(AsyncResult.success(undefined));
+  using confirm = vi.spyOn(ensureLocalApi().dialogs, "confirm").mockResolvedValue(true);
+  using contextMenu = vi.spyOn(ensureLocalApi().contextMenu, "show").mockResolvedValue("unarchive");
+  vi.mocked(useThreadRouteTarget).mockReset();
+  vi.mocked(useProjects).mockReturnValue([web]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([activeStarred, settledStarred]);
+  vi.mocked(useArchivedThreadSnapshots).mockReturnValue({
+    snapshots: [
+      {
+        environmentId: web.environmentId,
+        snapshot: {
+          schemaVersion: 1,
+          snapshotSequence: 1,
+          projects: [],
+          threads: [archivedStarredRaw],
+        },
+      },
+    ],
+    error: null,
+    isLoading: false,
+    refresh: vi.fn(),
+  });
+  vi.mocked(useEnvironmentScope).mockReturnValue(true);
+  vi.mocked(readEnvironmentScope).mockReturnValue(true);
+  vi.mocked(readEnvironmentServerConfigLoaded).mockReturnValue(true);
+  vi.mocked(useOrchestrationCommand).mockReturnValue(command);
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([
+      [
+        web.environmentId,
+        { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+      ],
+    ]),
+  );
+  stack.defer(() => {
+    window.localStorage.removeItem("t3code:sidebar:starred-expanded");
+    vi.mocked(useThreadRouteTarget).mockReset();
+    vi.mocked(useProjects).mockReset();
+    vi.mocked(useQuietThreadShells).mockReset();
+    vi.mocked(useArchivedThreadSnapshots).mockReset();
+    vi.mocked(useEnvironmentScope).mockReset();
+    vi.mocked(readEnvironmentScope).mockReset();
+    vi.mocked(readEnvironmentServerConfigLoaded).mockReset();
+    vi.mocked(useOrchestrationCommand).mockReset();
+    vi.mocked(useServerConfigs).mockReset();
+  });
+
+  const root = createRootRoute({
+    component: () => (
+      <SidebarProvider>
+        <div className="flex w-64 flex-col">
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </div>
+      </SidebarProvider>
+    ),
+  });
+  const router = createRouter({
+    routeTree: root.addChildren([
+      createRoute({ getParentRoute: () => root, path: "/" }),
+      createRoute({ getParentRoute: () => root, path: "/$environmentId/$threadId" }),
+    ]),
+    history: createMemoryHistory({ initialEntries: ["/"] }),
+    disableGlobalCatchBoundary: true,
+  });
+
+  await using screen = await render(<RouterProvider router={router} />, { router: false });
+
+  const starredHeader = screen.getByTestId("sidebar-starred-header").element();
+  const settledHeader = screen.getByTestId("sidebar-settled-header").element();
+  expect(
+    starredHeader.compareDocumentPosition(settledHeader) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+
+  const toggle = screen.getByTestId("sidebar-starred-shelf-toggle");
+  await expect.element(toggle).toHaveTextContent("Starred3");
+  await userEvent.click(toggle);
+
+  const archivedRow = screen.getByTestId("sidebar-row-archived-starred");
+  await expect.element(archivedRow).toBeVisible();
+  expect(archivedRow.element().textContent).toContain("Archived starred");
+  expect(archivedRow.element().textContent).toContain("Archived");
+
+  // 未选中的已搞定收藏行整体置灰时，星标及其 SVG 仍应保持与其他收藏行一致的琥珀色。
+  const starredSectionRows = Array.from(
+    screen.container.querySelectorAll<HTMLElement>('[data-sidebar-section="starred"]'),
+  );
+  const activeStarredRow = starredSectionRows.find((el) =>
+    el.textContent?.includes("Active starred"),
+  );
+  const settledStarredRow = starredSectionRows.find((el) =>
+    el.textContent?.includes("Settled starred"),
+  );
+  expect(activeStarredRow).toBeDefined();
+  expect(settledStarredRow).toBeDefined();
+  const activeStarSvg = activeStarredRow!.querySelector('button[data-thread-star="true"] svg');
+  const settledStarSvg = settledStarredRow!.querySelector('button[data-thread-star="true"] svg');
+  const settledTitle = Array.from(settledStarredRow!.querySelectorAll<HTMLElement>("span")).find(
+    (el) => el.textContent === "Settled starred",
+  );
+  expect(activeStarSvg).not.toBeNull();
+  expect(settledStarSvg).not.toBeNull();
+  expect(settledTitle).toBeDefined();
+  const settledStarColor = getComputedStyle(settledStarSvg!).color;
+  expect(settledStarColor).toBe(getComputedStyle(activeStarSvg!).color);
+  expect(settledStarColor).not.toBe(getComputedStyle(settledTitle!).color);
+
+  // 点击已归档收藏项直接只读打开，不弹窗、不取消归档，并高亮选中项。
+  await userEvent.click(archivedRow);
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe(`/${web.environmentId}/${archivedStarredRaw.id}`);
+  });
+  expect(confirm).not.toHaveBeenCalled();
+  expect(command).not.toHaveBeenCalled();
+  await expect.element(archivedRow).toHaveAttribute("aria-current", "page");
+  await expect.element(archivedRow).toHaveAttribute("data-active", "true");
+
+  // 右键菜单仍提供取消归档、取消收藏与删除。
+  archivedRow
+    .element()
+    .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => {
+    expect(contextMenu).toHaveBeenCalledTimes(1);
+    expect(command).toHaveBeenCalledWith({
+      environmentId: web.environmentId,
+      input: { threadId: archivedStarredRaw.id },
+    });
+  });
+  const menuItems = contextMenu.mock.calls[0]?.[0] ?? [];
+  expect(menuItems.map((item) => item.id)).toEqual(["unarchive", "unstar", "delete"]);
+});
 
 it("折叠后清空置顶只确认一次，取消无操作，确认后仅处理实际置顶的会话", async () => {
   using stack = new DisposableStack();

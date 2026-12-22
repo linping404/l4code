@@ -251,6 +251,9 @@ export interface FakeThread {
   readonly woke?: true;
   /** Makes this a thread deleted on the server: the shell leaves it out and its detail says so. */
   readonly deleted?: true;
+  /** Makes this an archived thread: the active shell leaves it out while archived snapshots and detail still serve it. */
+  readonly archived?: true;
+  readonly tags?: ReadonlyArray<string>;
   readonly id: ThreadId;
   readonly title: string;
   /** Defaults to GPT-5.4 on Codex. */
@@ -335,12 +338,13 @@ function shellOf(thread: FakeThread): OrchestrationV2ThreadShell {
     visibleItemCount: thread.items.length,
     createdAt: AT,
     updatedAt: AT,
-    archivedAt: null,
+    archivedAt: thread.archived ? AT : null,
     settledOverride: thread.olderSettled ? "settled" : null,
     settledAt: thread.olderSettled ? AT : null,
     pinnedAt: thread.pinned ? AT : null,
     lastVisitedAt: AT,
     deletedAt: null,
+    ...(thread.tags ? { tags: [...thread.tags] } : {}),
     ...(thread.woke ? { snoozedAt: AT, snoozedUntil: WOKE_AT } : {}),
   };
 }
@@ -376,12 +380,13 @@ function projectionOf(thread: FakeThread): OrchestrationV2ThreadProjection {
       creationSource: shell.creationSource,
       createdAt: AT,
       updatedAt: AT,
-      archivedAt: null,
+      archivedAt: shell.archivedAt,
       settledOverride: shell.settledOverride,
       settledAt: shell.settledAt,
       pinnedAt: shell.pinnedAt,
       lastVisitedAt: AT,
       deletedAt: thread.deleted ? AT : null,
+      ...(shell.tags ? { tags: shell.tags } : {}),
     },
     runs: [...thread.runs],
     attempts: [],
@@ -431,7 +436,9 @@ const shellSnapshot = (): OrchestrationV2ShellStreamItem => ({
     schemaVersion: 1,
     snapshotSequence: sequence,
     projects,
-    threads: threads.filter((thread) => !thread.olderSettled && !thread.deleted).map(shellOf),
+    threads: threads
+      .filter((thread) => !thread.olderSettled && !thread.deleted && !thread.archived)
+      .map(shellOf),
     archivedThreads: [],
   },
 });
@@ -474,6 +481,37 @@ const handlers: Record<string, (input: never) => unknown> = {
     Effect.suspend(() => {
       dispatched.push(command);
       if (acceptCommands && !holdCommand(command)) {
+        if (command.type === "thread.unarchive") {
+          const target = threads.find((candidate) => candidate.id === command.threadId);
+          if (target) {
+            const { archived: _archived, ...rest } = target;
+            const unarchived: FakeThread = rest;
+            threads = threads.map((candidate) =>
+              candidate.id === command.threadId ? unarchived : candidate,
+            );
+            sequence += 1;
+            const subscriber = threadSubscribers.get(unarchived.id);
+            return Effect.gen(function* () {
+              if (shellSubscriber !== null) {
+                yield* Queue.offer(shellSubscriber, {
+                  kind: "thread.updated",
+                  sequence,
+                  location: "active",
+                  thread: shellOf(unarchived),
+                });
+              }
+              if (subscriber !== undefined) {
+                yield* Queue.offer(subscriber, {
+                  kind: "snapshot",
+                  snapshotSequence: sequence,
+                  projection: projectionOf(unarchived),
+                });
+              }
+              return { sequence };
+            });
+          }
+          return Effect.succeed({ sequence: sequence + 1 });
+        }
         if (command.type !== "thread.fork" || !command.sideChat || shellSubscriber === null)
           return Effect.succeed({ sequence: sequence + 1 });
         const fork: FakeThread = {
@@ -531,13 +569,25 @@ const handlers: Record<string, (input: never) => unknown> = {
       },
     );
   },
+  [ORCHESTRATION_V2_WS_METHODS.getArchivedShellSnapshot]: () =>
+    Effect.succeed({
+      schemaVersion: 1 as const,
+      snapshotSequence: sequence,
+      projects,
+      threads: threads.filter((thread) => thread.archived && !thread.deleted).map(shellOf),
+    }),
   [ORCHESTRATION_V2_WS_METHODS.getThreadFamily]: (input: { readonly threadId: ThreadId }) => {
     const rootOf = (thread: FakeThread) => parentOf(thread) ?? thread.id;
     const requested = threads.find((candidate) => candidate.id === input.threadId);
     return Effect.succeed({
       snapshotSequence: sequence,
       threads: requested
-        ? threads.filter((thread) => rootOf(thread) === rootOf(requested)).map(shellOf)
+        ? threads
+            .filter(
+              (thread) =>
+                !thread.archived && !thread.deleted && rootOf(thread) === rootOf(requested),
+            )
+            .map(shellOf)
         : [],
     });
   },

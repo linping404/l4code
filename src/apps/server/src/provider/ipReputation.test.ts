@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vite-plus/test";
-import { checkIpReputation } from "./ipReputation.ts";
+import { checkIpReputation, type IpScoreCache } from "./ipReputation.ts";
 
 const host = "chatgpt.com";
 const ip = "203.0.113.24";
@@ -161,7 +161,9 @@ it("discards partial scores and aborts all outstanding requests on cancellation"
       controller.abort();
       throw new DOMException("stopped", "AbortError");
     });
-  expect(await checkIpReputation(host, controller.signal, request)).toBeNull();
+  const cache: IpScoreCache = {};
+  expect(await checkIpReputation(host, controller.signal, request, cache)).toBeNull();
+  expect(cache.entry).toBeUndefined();
   expect(request).toHaveBeenCalledTimes(5);
   for (const [, options] of request.mock.calls.slice(1))
     expect(options?.signal?.aborted).toBe(true);
@@ -234,4 +236,170 @@ it("discards Gemini references when the caller switches away during a check", as
   controller.abort();
   expect(await result).toBeNull();
   expect(request).toHaveBeenCalledTimes(2);
+});
+
+function scoringRound(address = ip, risk = 3) {
+  return vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(trace.replace(ip, address)))
+    .mockResolvedValueOnce(
+      Response.json({ ok: true, data: { ip: address, risk: 5, flags: { vpn: true } } }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ ip: address, risk: { risk_score: 0, is_datacenter: true, is_tor: true } }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        ip: address,
+        health: { score: 55, ipType: "hosting", coverage: { low: true } },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        geo: { ip: address },
+        risk,
+        riskAssessment: { scoreAvailable: true, currentSources: ["proxycheck", "other"] },
+        evidence: { bucket: "datacenter" },
+        sources: [
+          { source: "proxycheck", flags: { proxy: true, hosting: true } },
+          { source: "AbuseIPDB", flags: { abuser: true } },
+          { source: "other", flags: { tor: true } },
+        ],
+      }),
+    );
+}
+
+it("keeps evidence per site and only includes current, supported IPOK sources", async () => {
+  expect(await checkIpReputation(host, new AbortController().signal, scoringRound())).toMatchObject(
+    {
+      details: [
+        { source: "IPfastcheck", signals: ["vpn"] },
+        { source: "IPQuery", signals: ["hosting", "tor"] },
+        { source: "ips.al", signals: ["hosting", "limited"] },
+        { source: "IPOK", signals: ["hosting", "proxy"], via: ["proxycheck"] },
+      ],
+    },
+  );
+});
+
+it("probes every time, expires at two hours without sliding and allows a forced refresh", async () => {
+  const cache: IpScoreCache = {};
+  const signal = new AbortController().signal;
+  const start = 1_700_000_000_000;
+  const now = vi.spyOn(Date, "now").mockReturnValue(start);
+  try {
+    await checkIpReputation(host, signal, scoringRound(), cache);
+    now.mockReturnValue(start + 7_199_999);
+    const hit = scoringRound();
+    expect(await checkIpReputation(host, signal, hit, cache)).toMatchObject({
+      checkedAt: start + 7_199_999,
+      details: expect.arrayContaining([expect.objectContaining({ scoredAt: start })]),
+    });
+    expect(hit).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(start + 7_200_000);
+    const expired = scoringRound(ip, 40);
+    expect(await checkIpReputation(host, signal, expired, cache)).toMatchObject({
+      scores: { IPOK: 60 },
+    });
+    expect(expired).toHaveBeenCalledTimes(5);
+    const manual = scoringRound(ip, 10);
+    expect(await checkIpReputation(host, signal, manual, cache, true)).toMatchObject({
+      scores: { IPOK: 90 },
+    });
+    expect(manual).toHaveBeenCalledTimes(5);
+  } finally {
+    now.mockRestore();
+  }
+});
+
+it("only retries missing sites and does not reuse a score for a different IP with the same mask", async () => {
+  const cache: IpScoreCache = {};
+  const signal = new AbortController().signal;
+  await checkIpReputation(host, signal, scoringRound(ip, -1), cache);
+  const retry = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(trace))
+    .mockResolvedValueOnce(
+      Response.json({
+        geo: { ip },
+        risk: 8,
+        riskAssessment: { scoreAvailable: true, currentSources: ["AbuseIPDB"] },
+        sources: [{ source: "AbuseIPDB", flags: { abuser: true } }],
+      }),
+    );
+  expect(await checkIpReputation(host, signal, retry, cache)).toMatchObject({
+    scores: { IPfastcheck: 95, IPQuery: 100, "ips.al": 55, IPOK: 92 },
+    details: expect.arrayContaining([
+      expect.objectContaining({ source: "IPOK", signals: ["abuse"], via: ["AbuseIPDB"] }),
+    ]),
+  });
+  expect(retry.mock.calls.map(([url]) => url)).toEqual([
+    "https://chatgpt.com/cdn-cgi/trace",
+    "https://ipok.io/api/ip?ip=" + ip,
+  ]);
+  const changed = scoringRound("203.0.114.24");
+  expect(await checkIpReputation(host, signal, changed, cache)).toMatchObject({
+    address: "203.0.*.24",
+    scores: { IPOK: 97 },
+  });
+  expect(changed).toHaveBeenCalledTimes(5);
+});
+
+it("does not overwrite a newer result when the older probe finishes last", async () => {
+  const cache: IpScoreCache = {};
+  const signal = new AbortController().signal;
+  const delayed = Promise.withResolvers<Response>();
+  const slow = vi
+    .fn<typeof fetch>()
+    .mockReturnValueOnce(delayed.promise)
+    .mockResolvedValueOnce(Response.json({ ok: true, data: { ip, risk: 90 } }))
+    .mockRejectedValue(new Error("offline"));
+  const pending = checkIpReputation(host, signal, slow, cache, true);
+  await checkIpReputation(host, signal, scoringRound(), cache, true);
+  delayed.resolve(new Response(trace));
+  await pending;
+  const hit = scoringRound();
+  expect(await checkIpReputation(host, signal, hit, cache)).toMatchObject({
+    scores: { IPfastcheck: 95, IPOK: 97 },
+  });
+  expect(hit).toHaveBeenCalledTimes(1);
+});
+
+it("backs off only the rate-limited site until Retry-After expires", async () => {
+  const cache: IpScoreCache = {};
+  const signal = new AbortController().signal;
+  const start = 1_700_000_000_000;
+  const now = vi.spyOn(Date, "now").mockReturnValue(start);
+  try {
+    await checkIpReputation(host, signal, scoringRound(ip, -1), cache);
+    const limited = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(trace))
+      .mockResolvedValueOnce(
+        new Response(null, { status: 429, headers: { "Retry-After": "1800" } }),
+      );
+    expect(await checkIpReputation(host, signal, limited, cache)).toMatchObject({
+      rateLimited: ["IPOK"],
+    });
+    now.mockReturnValue(start + 600_000);
+    const waiting = scoringRound();
+    expect(await checkIpReputation(host, signal, waiting, cache)).toMatchObject({
+      rateLimited: ["IPOK"],
+      scores: { IPOK: null },
+    });
+    expect(waiting).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(start + 1_800_000);
+    const recovered = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(trace))
+      .mockResolvedValueOnce(
+        Response.json({ geo: { ip }, risk: 5, riskAssessment: { scoreAvailable: true } }),
+      );
+    expect(await checkIpReputation(host, signal, recovered, cache)).toMatchObject({
+      scores: { IPOK: 95 },
+    });
+    expect(recovered).toHaveBeenCalledTimes(2);
+  } finally {
+    now.mockRestore();
+  }
 });

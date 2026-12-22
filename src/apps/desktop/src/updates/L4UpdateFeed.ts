@@ -375,9 +375,8 @@ export async function checkSignedL4Release(
     options.publicKeys ?? L4_UPDATE_PUBLIC_KEYS,
   );
   const asset = manifest.assets[options.target.key];
-  if (!asset) {
-    throw new Error(`No asset in manifest for ${options.target.key}`);
-  }
+  // 正式版可以只发布部分平台。验签通过后，缺少当前平台的包表示暂无适用更新。
+  if (!asset) return undefined;
   return {
     name: asset.name,
     version: manifest.version,

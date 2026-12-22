@@ -3418,7 +3418,7 @@ export const layerWsRpc = (
           if (!instance?.enabled || !instance.checkIpReputation) return null;
           const provider = yield* instance.snapshot.getSnapshot;
           if (providerIpTarget(provider, input.model) !== input.target) return null;
-          return yield* instance.checkIpReputation(input.target);
+          return yield* instance.checkIpReputation(input.target, input.refresh);
         }),
         [WS_METHODS.serverRefreshProviders]:
           /* Request instrumentation already owns the span; keep this helper in that context. */

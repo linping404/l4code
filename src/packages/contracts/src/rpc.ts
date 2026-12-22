@@ -823,6 +823,7 @@ const WsServerCheckProviderIpRpc = Rpc.make(WS_METHODS.serverCheckProviderIp, {
     instanceId: ProviderInstanceId,
     model: TrimmedNonEmptyString,
     target: ProviderIpTarget,
+    refresh: Schema.optionalKey(Schema.Boolean),
   }),
   success: ProviderIpResult,
   error: EnvironmentAuthorizationError,

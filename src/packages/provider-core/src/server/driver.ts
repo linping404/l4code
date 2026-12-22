@@ -51,7 +51,10 @@ export interface ProviderInstance {
   readonly accentColor?: string | undefined;
   readonly enabled: boolean;
   readonly snapshot: ManagedServerProvider;
-  readonly checkIpReputation?: (target: ProviderIpTarget) => Effect.Effect<ProviderIpResult>;
+  readonly checkIpReputation?: (
+    target: ProviderIpTarget,
+    refresh?: boolean,
+  ) => Effect.Effect<ProviderIpResult>;
   readonly snapshotForCwd?: (
     cwd: string,
   ) => Effect.Effect<ProviderWorkspaceSnapshot, ProviderDriverError>;

@@ -73,6 +73,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import {
   AuthOrchestrationOperateScope,
+  isThreadStarred,
   type ContextMenuSource,
   type ScopedThreadRef,
   type ThreadGroup,
@@ -260,7 +261,9 @@ import { SidebarContent, SidebarGroup, SidebarMenuButton, useSidebarMobile } fro
 import { SidebarProjectThreadList } from "./sidebar/SidebarProjectThreadList";
 import { useVisibleJumpKeys, visibleJumpKeys } from "./sidebar/visibleJumpRows";
 import { SidebarPinnedList } from "./sidebar/SidebarPinnedList";
+import { collectStarredThreads, SidebarArchivedStarredRow } from "./sidebar/SidebarStarred";
 import { useRecentThreads } from "./sidebar/useRecentThreads";
+import { readArchivedProject, useArchivedThreadSnapshots } from "../lib/archivedThreadsState";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -407,6 +410,7 @@ const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 const REVEAL_ROW_CLASS_NAME =
   "flex h-7 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground aria-disabled:cursor-default";
 const SETTLED_SHELF_EXPANDED_KEY = "t3code:sidebar:settled-expanded";
+const STARRED_SHELF_EXPANDED_KEY = "t3code:sidebar:starred-expanded";
 const SNOOZED_SHELF_EXPANDED_KEY = "t3code:sidebar:snoozed-expanded";
 const WORKING_SHELF_EXPANDED_KEY = "t3code:sidebar:working-expanded";
 const PINNED_SHELF_EXPANDED_KEY = "t3code:sidebar:pinned-expanded";
@@ -1020,7 +1024,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     unsnoozeThread,
     pinThread,
     unpinThread,
+    setThreadStarred,
     confirmAndUnpinThread,
+    confirmAndDeleteThread,
     requestUnpinConfirmation,
     requestThreadGroupUnpinConfirmation,
     turnThreadIntoProject,
@@ -1028,6 +1034,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     reorderActiveThread,
     markThreadUnread,
     archiveThread,
+    unarchiveThread,
     deleteThread,
   } = useThreadActions();
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
@@ -1278,6 +1285,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const scopedProjectGroups = revealWidensScope ? [] : chosenProjectGroups;
   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
   const scopedProjectKeys = revealWidensScope ? null : chosenScopeProjectKeys;
+  const [starredShelfExpanded, setStarredShelfExpanded] = useLocalStorage(
+    STARRED_SHELF_EXPANDED_KEY,
+    false,
+    Schema.Boolean,
+  );
+  const toggleStarredShelf = () => setStarredShelfExpanded((value) => !value);
+  const archivedSnapshots = useArchivedThreadSnapshots(connectedEnvironmentIds);
+  const starredThreads = collectStarredThreads({
+    liveThreads: threads,
+    archivedSnapshots: archivedSnapshots.snapshots,
+    scopedProjectKeys,
+  });
   const searchEnvironmentLabels =
     environmentLabelById.size > 1
       ? Object.fromEntries(
@@ -2136,7 +2155,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       threadRef: ScopedThreadRef,
       action: SidebarSweepAction,
       event: PointerEvent,
-      originSection: SidebarSection | "recent",
+      originSection: SidebarSection | "recent" | "starred",
     ) => {
       const originKey = scopedThreadKey(threadRef);
       const folderOrder =
@@ -2226,6 +2245,107 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   ) {
     setOptimisticDrop(null);
   }
+  const attemptToggleStar = useStableCallback((threadRef: ScopedThreadRef, starred: boolean) => {
+    void (async () => {
+      const result = await setThreadStarred(threadRef, starred);
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: starred ? gt`Failed to star thread` : gt`Failed to unstar thread`,
+            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          }),
+        );
+      }
+    })();
+  });
+  const attemptOpenArchivedStarred = useStableCallback((threadRef: ScopedThreadRef) => {
+    void navigateToThread(threadRef);
+  });
+  const attemptUnarchiveStarred = useStableCallback((threadRef: ScopedThreadRef) => {
+    void (async () => {
+      const result = await unarchiveThread(threadRef);
+      if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+        const error = squashAtomCommandFailure(result);
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`Failed to unarchive thread`,
+            description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+          }),
+        );
+      }
+    })();
+  });
+  const handleArchivedStarredContextMenu = useStableCallback(
+    (
+      thread: EnvironmentThreadShell,
+      position: { x: number; y: number },
+      source: ContextMenuSource,
+    ) => {
+      void (async () => {
+        const api = readLocalApi();
+        if (!api) return;
+        const threadRef = scopeThreadRef(thread.environmentId, thread.id);
+        const canOperate = readEnvironmentScope(
+          threadRef.environmentId,
+          AuthOrchestrationOperateScope,
+        );
+        const clicked = await settlePromise(() =>
+          api.contextMenu.show(
+            [
+              {
+                id: "unarchive" as const,
+                label: gt`Unarchive`,
+                disabled: !canOperate,
+              },
+              {
+                id: "unstar" as const,
+                label: gt({ context: "verb, unstar the thread" })`Remove from starred`,
+                disabled: !canOperate,
+              },
+              {
+                id: "delete" as const,
+                label: confirmThreadDelete
+                  ? gt({ context: "verb, delete the thread" })`Delete…`
+                  : gt({ context: "verb, delete the thread" })`Delete`,
+                destructive: true,
+                separatorBefore: true,
+                disabled: !canOperate,
+              },
+            ],
+            position,
+            source,
+          ),
+        );
+        if (clicked._tag === "Failure" || clicked.value === null) return;
+        if (!checkThreadOperations([thread])) return;
+        switch (clicked.value) {
+          case "unarchive":
+            attemptUnarchiveStarred(threadRef);
+            return;
+          case "unstar":
+            attemptToggleStar(threadRef, false);
+            return;
+          case "delete": {
+            const result = await confirmAndDeleteThread(threadRef, thread.title);
+            if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+              const error = squashAtomCommandFailure(result);
+              toastManager.add(
+                stackedThreadToast({
+                  type: "error",
+                  title: gt`Failed to delete thread`,
+                  description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
+                }),
+              );
+            }
+            return;
+          }
+        }
+      })();
+    },
+  );
   const attemptPin = (threadRef: ScopedThreadRef) => {
     void (async () => {
       const result = await pinThread(threadRef);
@@ -2432,6 +2552,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         activeThreads.length +
         workingThreads.length +
         snoozedThreads.length +
+        starredThreads.length +
         settledCount ===
         0
     ) {
@@ -2511,6 +2632,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedShelfExpanded,
     workingShelfExpanded,
     snoozedShelfExpanded,
+    starredShelfExpanded,
     settledShelfExpanded,
     showEmptyState,
   ].join(":");
@@ -3265,7 +3387,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         // Search results also reach threads in collapsed shelves, which are not rendered rows.
         const thread =
           threadByKeyRef.current.get(threadKey) ??
-          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey);
+          searchableThreads.find((candidate) => threadShellKey(candidate) === threadKey) ??
+          threads.find((candidate) => threadShellKey(candidate) === threadKey);
         if (!thread) return;
         const threadWorkspacePath =
           thread.worktreePath ??
@@ -3273,9 +3396,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           null;
         const configLoaded = serverConfigs.has(thread.environmentId);
         const isRegeneratingTitle = thread.titleRegeneration != null;
-        const isSettled = settledThreadKeysRef.current.has(threadKey);
+        const isSettled =
+          settledThreadKeysRef.current.has(threadKey) || thread.settledOverride === "settled";
         const isSnoozed = snoozedThreadKeysRef.current.has(threadKey);
         const isPinned = thread.pinnedAt != null;
+        const isStarred = isThreadStarred(thread.tags);
         const snoozePresets = resolveSnoozePresets(
           new Date(),
           timestampFormat,
@@ -3295,6 +3420,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 ? { grouped: !!thread.group }
                 : {}),
               branch: thread.branch ?? null,
+              isStarred,
               isPinned,
               isSettled,
               isSnoozed,
@@ -3368,6 +3494,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "unsnooze":
             attemptUnsnooze(threadRef);
+            return;
+          case "star":
+            attemptToggleStar(threadRef, true);
+            return;
+          case "unstar":
+            attemptToggleStar(threadRef, false);
             return;
           case "pin":
             attemptPin(threadRef);
@@ -3713,8 +3845,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     const isHighlighted = activeSearchResultIndex === index;
                     return (
                       <SidebarSearchResultRow
-                        onPin={attemptPin}
-                        onUnpin={attemptUnpin}
+                        onToggleStar={attemptToggleStar}
                         pinningSupported={serverConfigs.has(thread.environmentId)}
                         isSettled={settledThreadKeys.has(threadKey)}
                         key={threadKey}
@@ -3861,7 +3992,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         : groupOutlines.get(dragState.activeKey);
                     const renderThreadRow = (
                       thread: EnvironmentThreadShell,
-                      section: SidebarSection | "recent",
+                      section: SidebarSection | "recent" | "starred",
                       // The tree row of the project folder this row sits in.
                       folderRow?: string,
                     ) => {
@@ -3869,6 +4000,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
                       const isRecent = section === "recent";
+                      const isStarredSection = section === "starred";
                       const isCard =
                         isRecent ||
                         section === "active" ||
@@ -3876,12 +4008,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         section === "working";
                       const rowId = isRecent
                         ? `:recent:${threadKey}`
-                        : folderRow
-                          ? `:folder:${threadKey}`
-                          : threadKey;
+                        : isStarredSection
+                          ? `:starred:${threadKey}`
+                          : folderRow
+                            ? `:folder:${threadKey}`
+                            : threadKey;
                       const isRenaming =
                         renamingThreadRef?.rowId === rowId && renamingThreadKey === threadKey;
-                      const outline = folderRow || isRecent ? undefined : outlines.get(threadKey);
+                      const outline =
+                        folderRow || isRecent || isStarredSection
+                          ? undefined
+                          : outlines.get(threadKey);
                       const rowVariant = outline
                         ? "outline"
                         : folderRow
@@ -3898,6 +4035,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           contextDrag={isContextDrag}
                           sortableDisabled={
                             isRecent ||
+                            isStarredSection ||
                             renamingThreadKey === threadKey ||
                             !draggableThreadKeys.has(threadKey) ||
                             optimisticDrop !== null
@@ -3925,7 +4063,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           variantAction={
                             section === "snoozed"
                               ? "unsnooze"
-                              : section === "settled"
+                              : section === "settled" ||
+                                  (isStarredSection && thread.settledOverride === "settled")
                                 ? "unsettle"
                                 : "settle"
                           }
@@ -3959,8 +4098,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           revealRef={
                             routeRowThreadKey === threadKey &&
                             (isRecent ||
-                              !recent.expanded ||
-                              !recent.threads.some((row) => threadShellKey(row) === threadKey))
+                              (isStarredSection &&
+                                thread.settledOverride === "settled" &&
+                                !settledShelfExpanded) ||
+                              (!isStarredSection &&
+                                (!recent.expanded ||
+                                  !recent.threads.some(
+                                    (row) => threadShellKey(row) === threadKey,
+                                  ))))
                               ? revealActiveRow
                               : undefined
                           }
@@ -4001,9 +4146,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           onUnsettle={attemptUnsettle}
                           onSnooze={attemptSnooze}
                           onUnsnooze={attemptUnsnooze}
-                          onPin={attemptPin}
+                          onToggleStar={attemptToggleStar}
                           onRemoveRecent={section === "recent" ? recent.remove : undefined}
-                          onUnpin={attemptUnpin}
                           onAcknowledgeWoke={acknowledgeWoke}
                           onFileDropThreads={handleThreadFileDrop}
                         />
@@ -4350,11 +4494,75 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         case "settled-header":
                           items.push(
                             <SidebarSectionHeader
-                              key="settled-shelf-header"
-                              marker="settled-header"
+                              key="starred-shelf-header"
+                              marker="starred-header"
                               className={cn(
                                 workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
                               )}
+                              label={gt({ context: "sidebar section" })`Starred`}
+                              count={starredThreads.length}
+                              toggle={{
+                                expanded: starredShelfExpanded,
+                                onToggle: toggleStarredShelf,
+                              }}
+                            />,
+                          );
+                          if (starredShelfExpanded) {
+                            if (starredThreads.length === 0) {
+                              items.push(
+                                <li
+                                  key="starred-empty"
+                                  data-testid="sidebar-starred-empty"
+                                  className="list-none px-2.5 py-1.5 text-xs text-sidebar-muted-foreground"
+                                >
+                                  {gt`No starred threads`}
+                                </li>,
+                              );
+                            } else {
+                              for (const starredThread of starredThreads) {
+                                if (starredThread.archivedAt !== null) {
+                                  const starredKey = scopedThreadKey(
+                                    scopeThreadRef(starredThread.environmentId, starredThread.id),
+                                  );
+                                  const projectKey =
+                                    `${starredThread.environmentId}:${starredThread.projectId}` as const;
+                                  const archivedProject =
+                                    projectByKey.get(projectKey) ??
+                                    readArchivedProject(
+                                      scopeProjectRef(
+                                        starredThread.environmentId,
+                                        starredThread.projectId,
+                                      ),
+                                    );
+                                  items.push(
+                                    <SidebarArchivedStarredRow
+                                      key={`:starred:${starredKey}`}
+                                      thread={starredThread}
+                                      isActive={routeRowThreadKey === starredKey}
+                                      project={archivedProject}
+                                      projectIconFallbacks={projectIconFallbacksByKey.get(
+                                        projectKey,
+                                      )}
+                                      projectDisplayName={
+                                        projectDisplayNameByKey.get(projectKey) ??
+                                        archivedProject?.title ??
+                                        null
+                                      }
+                                      onOpenArchived={attemptOpenArchivedStarred}
+                                      onUnstar={(ref) => attemptToggleStar(ref, false)}
+                                      onContextMenu={handleArchivedStarredContextMenu}
+                                    />,
+                                  );
+                                } else {
+                                  items.push(renderThreadRow(starredThread, "starred"));
+                                }
+                              }
+                            }
+                          }
+                          items.push(
+                            <SidebarSectionHeader
+                              key="settled-shelf-header"
+                              marker="settled-header"
                               label={gt({ context: "sidebar section" })`Settled`}
                               count={settledCount}
                               dragging={from !== null}

@@ -1120,6 +1120,7 @@ function CheckoutGitActionsControl({
   const checkReminder =
     showChanges &&
     canWriteSourceControl &&
+    projection?.thread.archivedAt == null &&
     !gitStatusError &&
     gitStatus?.isRepo &&
     gitStatus.hasWorkingTreeChanges &&

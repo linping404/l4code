@@ -3,6 +3,11 @@ on:
   push:
     branches: ["test/desktop-*"]
   workflow_dispatch:
+    inputs:
+      all_platforms:
+        description: "Include macOS and Linux alongside Windows x64"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,11 +21,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-24.04, platform: linux-x64 }
-          - { os: macos-26, platform: macos-arm64 }
-          - { os: macos-26-intel, platform: macos-x64 }
-          - { os: windows-2025, platform: windows-x64 }
+        include: >-
+          ${{ fromJSON(inputs.all_platforms &&
+            '[{"os":"windows-2025","platform":"windows-x64"},{"os":"ubuntu-24.04","platform":"linux-x64"},{"os":"macos-26","platform":"macos-arm64"},{"os":"macos-26-intel","platform":"macos-x64"}]' ||
+            '[{"os":"windows-2025","platform":"windows-x64"}]') }}
     runs-on: ${{ matrix.os }}
     name: ${{ matrix.platform }}
     timeout-minutes: 60
