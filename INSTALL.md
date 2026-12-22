@@ -4,18 +4,18 @@
 
 ## 中文
 
-适用于在用户电脑上安装或升级 L4 Code 桌面版的 Agent。直接使用发布包，无需克隆仓库、安装 Node.js 或配置模型账号。
+适用于在用户电脑上安装或升级 L4 Code 桌面版的 Agent。
 
 ### 1. 确认环境和版本
 
 - 在目标电脑上识别操作系统和处理器架构。若当前只能操作远程沙箱，请说明限制，不要将沙箱里的安装算作本机安装。
 - 查看现有 L4 Code 的版本、安装路径和运行状态。保留会话、设置和其他应用。若 L4 Code 正在运行，等用户结束任务并正常退出后再切换，尤其是 Agent 自己运行在 L4 Code 里时。
 - 从 [linping404/l4code 最新正式版](https://github.com/linping404/l4code/releases/latest) 读取标签 `vX.Y.Z`。用去掉 `v` 的版本号替换下表的 `X.Y.Z`。全程使用同一标签。若已安装相同或更高版本，直接验证现有版本，避免重复安装或降级。
-- v0.2.4 仅提供 Windows x64 ZIP。macOS 和 Linux 请说明新版尚未在这两个平台实测，提供[源码构建说明](README.md#macos-和-linux)和 [v0.2.2 历史安装包](https://github.com/linping404/l4code/releases/tag/v0.2.2)供用户选择。仅在用户选择旧版后改用 v0.2.2 标签和对应校验文件。
+- Windows x64 使用发布页的 ZIP。macOS 和 Linux 请按[源码构建说明](README.md#macos-和-linux)在目标系统构建，使用 `out/` 中的安装包和校验文件。v0.2.4 尚未在这两个平台实测。
 
 ### 2. 选包并校验
 
-| 目标电脑 | 发布附件 |
+| 目标电脑 | 安装包 |
 | --- | --- |
 | Windows x64 | `L4-Code-X.Y.Z-windows-x64.zip` |
 | macOS Apple Silicon | `L4-Code-X.Y.Z-macos-arm64.dmg` |
@@ -23,9 +23,9 @@
 | Linux x64 便携版 | `L4-Code-X.Y.Z-linux-x64.AppImage` |
 | Linux x64 Debian 系发行版 | `L4-Code-X.Y.Z-linux-x64.deb` |
 
-Linux 升级时沿用原包格式。首次安装默认选 AppImage，用户要求系统级安装且发行版兼容时选 DEB。架构不支持或找不到匹配附件时停止并说明原因。
+Linux 升级时沿用原包格式。首次安装默认选 AppImage，用户要求系统级安装且发行版兼容时选 DEB。架构不支持或找不到匹配安装包时停止并说明原因。
 
-1. 从该版本的 **Assets** 下载安装包和文件名末尾追加 `.sha256` 的校验文件，放到同一新目录。跳过 GitHub 自动生成的 Source code 压缩包。
+1. Windows 从该版本的 **Assets** 下载 ZIP 和同名 `.sha256` 文件。macOS 和 Linux 使用本机构建生成的对应文件。将两份文件放在同一新目录。
 2. 在解压、挂载或执行前，将下表中的 `FILE` 换成安装包的实际路径，计算 SHA-256。完整文件名必须与校验文件中的记录一致，64 位十六进制摘要比较时忽略大小写。校验文件缺失、格式异常或结果不匹配时停止，不能运行安装包。
 
 | 系统 | 本地计算命令 |
@@ -46,18 +46,18 @@ v0.2.4 的应用内更新验证维护者离线 Ed25519 签名的 `L4-Code-X.Y.Z-
 
 ## English
 
-Use this guide to install or upgrade the L4 Code desktop app on the user's computer. The release packages require no source checkout, Node.js installation or model account setup.
+Use this guide to install or upgrade the L4 Code desktop app on the user's computer.
 
 ### 1. Check the machine and version
 
 - Identify the operating system and CPU architecture on the target computer. If you only have access to a remote sandbox, explain that limitation. An installation in the sandbox does not install the app on the user's computer.
 - Check the installed L4 Code version, location and running state. Preserve existing threads, settings and other apps. If L4 Code is running, let the user finish their tasks and quit normally before switching versions, especially if it hosts your own session.
 - Read the `vX.Y.Z` tag from [the latest stable release of linping404/l4code](https://github.com/linping404/l4code/releases/latest). Use that tag throughout. Replace `X.Y.Z` below with the version without the leading `v`. If the same or a newer version is installed, verify it and skip installation.
-- v0.2.4 ships only a Windows x64 ZIP. On macOS and Linux, explain that v0.2.4 is untested there and offer [source instructions](README.en.md#macos-and-linux) or [v0.2.2 packages](https://github.com/linping404/l4code/releases/tag/v0.2.2). Switch to the v0.2.2 tag and matching checksums only if the user selects the older version.
+- On Windows x64, use the ZIP from the release page. On macOS and Linux, [build from source](README.en.md#macos-and-linux) on the target system and use the files in `out/`. Version 0.2.4 is untested on these platforms.
 
 ### 2. Select and verify the package
 
-| Target | Release asset |
+| Target | Package |
 | --- | --- |
 | Windows x64 | `L4-Code-X.Y.Z-windows-x64.zip` |
 | macOS Apple Silicon | `L4-Code-X.Y.Z-macos-arm64.dmg` |
@@ -65,9 +65,9 @@ Use this guide to install or upgrade the L4 Code desktop app on the user's compu
 | Linux x64 portable | `L4-Code-X.Y.Z-linux-x64.AppImage` |
 | Linux x64 Debian-based | `L4-Code-X.Y.Z-linux-x64.deb` |
 
-Keep the existing package format on Linux upgrades. For a new installation, use AppImage by default. Choose DEB for a requested system-wide installation on a compatible distribution. Stop and explain if the architecture is unsupported or the matching asset is missing.
+Keep the existing package format on Linux upgrades. For a new installation, use AppImage by default. Choose DEB for a requested system-wide installation on a compatible distribution. Stop and explain if the architecture is unsupported or the matching package is missing.
 
-1. Download the package and its matching checksum file from **Assets** on the same release into a fresh directory. The checksum filename is the full package filename followed by `.sha256`. Skip GitHub's Source code archives.
+1. On Windows, download the ZIP and matching `.sha256` file from the release **Assets**. On macOS and Linux, use the corresponding files from your local build. Place both files in a fresh directory.
 2. Before extracting, mounting or running the package, replace `FILE` with its path and calculate SHA-256. Match the full filename exactly and compare the 64 hexadecimal digits case-insensitively. Stop if the checksum file is missing, malformed or inconsistent.
 
 | System | Command |

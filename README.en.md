@@ -8,7 +8,7 @@
 
 L4 Code is an open-source, cross-platform desktop app for managing AI coding sessions across projects. This unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) brings Codex, Claude Code and other coding agents together in one window.
 
-[Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest) is the only prebuilt package for v0.2.4. For macOS and Linux, use the [v0.2.2 packages](https://github.com/linping404/l4code/releases/tag/v0.2.2) or build from source.
+[Download the Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest) for v0.2.4. On macOS and Linux, [build from source](#macos-and-linux).
 
 When several tasks are running in parallel, hover over another thread to preview it and reply without leaving your current conversation. Pin threads across projects, browse AI-generated topic summaries and keep project notes to pick up where you left off.
 
@@ -253,7 +253,7 @@ Copy either prompt into an agent that can run commands on your computer. It will
 
 ```text
 Follow https://raw.githubusercontent.com/linping404/l4code/main/INSTALL.md to install the latest stable L4 Code release on this computer.
-Choose the matching package from linping404/l4code on GitHub Releases and verify its SHA-256 before installing.
+On Windows x64, download the ZIP from GitHub Releases. On macOS and Linux, build from source. Verify SHA-256 before installing.
 Keep existing threads and settings. Never force-quit the app or bypass security prompts. Pause if you need my approval.
 Launch the app and report the version, installation path and verification result.
 ```
@@ -262,7 +262,7 @@ Launch the app and report the version, installation path and verification result
 
 ```text
 请按 https://raw.githubusercontent.com/linping404/l4code/main/INSTALL.md 在这台电脑上安装 L4 Code 最新正式版。
-从 linping404/l4code 的 GitHub Releases 选择适合本机的安装包，校验 SHA-256 后再安装。
+Windows x64 请从 GitHub Releases 下载 ZIP，macOS 和 Linux 请从源码构建。安装前校验 SHA-256。
 保留已有会话和设置，不要强制退出或绕过系统安全提示。需要我授权时请暂停并说明。
 完成后请启动应用，告诉我版本、安装位置和验证结果。
 ```
@@ -275,7 +275,7 @@ Launch the app and report the version, installation path and verification result
 
 ### macOS and Linux
 
-[Download v0.2.2](https://github.com/linping404/l4code/releases/tag/v0.2.2) for Apple Silicon, Intel Mac or Linux x64 (AppImage or DEB). These older packages lack the new features above. A manual update check on v0.2.2 may fail because this release has no matching package. You can continue using v0.2.2. **The v0.2.4 source build has not been tested on macOS or Linux.**
+**The v0.2.4 source build has not been tested on macOS or Linux.**
 
 To build on the target host, install Git, PowerShell 7.2+, Node.js 26.14.0, pnpm 12.26.0, Rust with Cargo and native build tools. See the [desktop workflow](.github/workflows/desktop.yml) for Linux dependencies. Run the following in a fresh directory. [Build.ps1](Build.ps1) downloads the pinned upstream source, applies the L4 Code files and writes packages and SHA-256 files to `out/`.
 

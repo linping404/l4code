@@ -8,7 +8,7 @@
 
 L4 Code 是一款开源、跨平台的 AI 编程工作台，也是 [T3 Code](https://github.com/pingdotgg/t3code) 的非官方增强版。你可以在同一个窗口里集中管理多个项目的 Codex、Claude Code 等 AI 编程会话。
 
-v0.2.4 仅提供 [Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest)。macOS 和 Linux 可下载 [v0.2.2 历史安装包](https://github.com/linping404/l4code/releases/tag/v0.2.2) 或从源码构建。
+v0.2.4 提供 [Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest)。macOS 和 Linux 请[从源码构建](#macos-和-linux)。
 
 同时推进多项任务时，把鼠标悬停在其他会话上就能预览并回复，无需离开当前会话。跨项目置顶、AI 会话主题整理和项目便签帮你跟踪进度，减少来回切换时的注意力消耗。
 
@@ -247,13 +247,13 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 
 ## 三、让 Agent 帮你安装
 
-把下面任一段提示词复制给能操作你电脑的 Agent。它会按[安装指南](INSTALL.md)选择安装包并验证启动。系统可能需要你亲自确认首次打开。
+把下面任一段提示词复制给能操作你电脑的 Agent。它会按[安装指南](INSTALL.md)安装并验证启动。系统可能需要你亲自确认首次打开。
 
 **1. 中文**
 
 ```text
 请按 https://raw.githubusercontent.com/linping404/l4code/main/INSTALL.md 在这台电脑上安装 L4 Code 最新正式版。
-从 linping404/l4code 的 GitHub Releases 选择适合本机的安装包，校验 SHA-256 后再安装。
+Windows x64 请从 GitHub Releases 下载 ZIP，macOS 和 Linux 请从源码构建。安装前校验 SHA-256。
 保留已有会话和设置，不要强制退出或绕过系统安全提示。需要我授权时请暂停并说明。
 完成后请启动应用，告诉我版本、安装位置和验证结果。
 ```
@@ -262,7 +262,7 @@ AI 越强，Agent 能同时推进的任务就越多。可人的时间和注意�
 
 ```text
 Follow https://raw.githubusercontent.com/linping404/l4code/main/INSTALL.md to install the latest stable L4 Code release on this computer.
-Choose the matching package from linping404/l4code on GitHub Releases and verify its SHA-256 before installing.
+On Windows x64, download the ZIP from GitHub Releases. On macOS and Linux, build from source. Verify SHA-256 before installing.
 Keep existing threads and settings. Never force-quit the app or bypass security prompts. Pause if you need my approval.
 Launch the app and report the version, installation path and verification result.
 ```
@@ -275,9 +275,9 @@ Launch the app and report the version, installation path and verification result
 
 ### macOS 和 Linux
 
-[下载 v0.2.2 历史安装包](https://github.com/linping404/l4code/releases/tag/v0.2.2)，可选 Apple Silicon、Intel Mac 或 Linux x64（AppImage、DEB）。旧版不含本次新增功能。由于本次没有对应安装包，v0.2.2 在这两个平台手动检查更新时可能提示检查失败，不影响继续使用。**v0.2.4 未在 macOS 和 Linux 上构建实测。**
+**v0.2.4 未在 macOS 和 Linux 上构建实测。**
 
-如需自行构建，请在目标系统安装 Git、PowerShell 7.2 以上版本、Node.js 26.14.0、pnpm 12.26.0、Rust（含 Cargo）和本机编译工具。Linux 系统依赖见[桌面构建工作流](.github/workflows/desktop.yml)。在新目录中执行以下命令。[Build.ps1](Build.ps1) 会下载固定版本的上游源码，覆盖定制文件，将安装包和 SHA-256 校验文件写入 `out/`。
+请在目标系统安装 Git、PowerShell 7.2 以上版本、Node.js 26.14.0、pnpm 12.26.0、Rust（含 Cargo）和本机编译工具。Linux 系统依赖见[桌面构建工作流](.github/workflows/desktop.yml)。在新目录中执行以下命令。[Build.ps1](Build.ps1) 会下载固定版本的上游源码，覆盖定制文件，将安装包和 SHA-256 校验文件写入 `out/`。
 
 ```sh
 git clone --branch v0.2.4 --depth 1 https://github.com/linping404/l4code.git

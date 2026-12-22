@@ -1,10 +1,10 @@
 # v0.2.4
 
-[中文版](https://github.com/linping404/l4code/blob/v0.2.4/README.md) · [English guide](https://github.com/linping404/l4code/blob/v0.2.4/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.4/PRIVACY.md)
+[中文版](https://github.com/linping404/l4code/blob/main/README.md) · [English guide](https://github.com/linping404/l4code/blob/main/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.4/PRIVACY.md)
 
 ## 应用内一键升级、侧栏更新提醒与体验优化
 
-本次仅提供 Windows x64 ZIP。macOS 和 Linux 可使用 [v0.2.2 历史安装包](https://github.com/linping404/l4code/releases/tag/v0.2.2) 或按上方指南自行构建，新版未在这两个平台实测。
+本次提供 Windows x64 ZIP。macOS 和 Linux 请[从源码构建](https://github.com/linping404/l4code/blob/main/README.md#macos-和-linux)。新版尚未在这两个平台实测。
 
 Windows 正式版支持**应用内一键升级**，并默认开启侧栏左下角的 **L4 Code 新版提醒**：
 
@@ -20,7 +20,7 @@ Windows 正式版支持**应用内一键升级**，并默认开启侧栏左下�
 
 ## One-click in-app updates, sidebar update alerts & sidebar/IP improvements
 
-This release includes a Windows x64 ZIP only. On macOS and Linux, use [v0.2.2 packages](https://github.com/linping404/l4code/releases/tag/v0.2.2) or build from source using the guide above. This version is untested on both platforms.
+This release includes a Windows x64 ZIP. On macOS and Linux, [build from source](https://github.com/linping404/l4code/blob/main/README.en.md#macos-and-linux). This version is untested on both platforms.
 
 Windows release builds support **one-click in-app upgrades** and enable **sidebar L4 Code update alerts** by default:
 
