@@ -5,7 +5,7 @@ import * as NodeOS from "node:os";
 import * as NodeUtil from "node:util";
 import * as NodeZlib from "node:zlib";
 import * as Effect from "effect/Effect";
-import type { AcpAdapterV2Flavor } from "@t3tools/provider-acp/server/adapter";
+import type { AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import { requestTiming, sumOutputTimings, type OutputTiming } from "@t3tools/shared/outputTiming";
 
 const decompress = NodeUtil.promisify(NodeZlib.zstdDecompress);
@@ -150,7 +150,7 @@ async function readLog(home: string, sessionId: string, cwd: string) {
 export const beginDshTiming =
   (
     home = NodePath.join(NodeOS.homedir(), ".dsh"),
-  ): NonNullable<AcpAdapterV2Flavor["beginOutputTiming"]> =>
+  ): NonNullable<AcpAdapterFlavor["beginOutputTiming"]> =>
   ({ sessionId, cwd, startedAtMs }) =>
     Effect.succeed((_usage, end: number) =>
       Effect.tryPromise({

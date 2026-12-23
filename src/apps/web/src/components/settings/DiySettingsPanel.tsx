@@ -119,6 +119,7 @@ export function DiySettingsPanel() {
       <SettingsSection id="diy-settings" title={gt`Customize`}>
         <SettingsRow
           {...retentionSetting}
+          diy={false}
           devicePreference
           description={gt`Keep read threads in Recent Threads for this many hours after you leave them.`}
           resetAction={

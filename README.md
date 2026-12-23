@@ -8,7 +8,7 @@
 
 L4 Code 是一款开源、跨平台的 AI 编程工作台，也是 [T3 Code](https://github.com/pingdotgg/t3code) 的非官方增强版。你可以在同一个窗口里集中管理多个项目的 Codex、Claude Code 等 AI 编程会话。
 
-v0.2.4 提供 [Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest)。macOS 和 Linux 请[从源码构建](#macos-和-linux)。
+v0.2.5 提供 [Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest)。macOS 和 Linux 请[从源码构建](#macos-和-linux)。
 
 同时推进多项任务时，把鼠标悬停在其他会话上就能预览并回复，无需离开当前会话。跨项目置顶、AI 会话主题整理和项目便签帮你跟踪进度，减少来回切换时的注意力消耗。
 
@@ -267,20 +267,20 @@ Keep existing threads and settings. Never force-quit the app or bypass security 
 Launch the app and report the version, installation path and verification result.
 ```
 
-## 四、下载 L4 Code 0.2.4
+## 四、下载 L4 Code 0.2.5
 
 | 平台 | 下载与校验 | 安装方式 |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.4/L4-Code-0.2.4-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.4/L4-Code-0.2.4-windows-x64.zip.sha256) | 完整解压到固定独立目录（如 `%LOCALAPPDATA%\Programs\L4 Code\`），启动 `L4 Code.exe` |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.5/L4-Code-0.2.5-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.5/L4-Code-0.2.5-windows-x64.zip.sha256) | 完整解压到固定独立目录（如 `%LOCALAPPDATA%\Programs\L4 Code\`），启动 `L4 Code.exe` |
 
 ### macOS 和 Linux
 
-**v0.2.4 未在 macOS 和 Linux 上构建实测。**
+**v0.2.5 未在 macOS 和 Linux 上构建实测。**
 
 请在目标系统安装 Git、PowerShell 7.2 以上版本、Node.js 26.14.0、pnpm 12.26.0、Rust（含 Cargo）和本机编译工具。Linux 系统依赖见[桌面构建工作流](.github/workflows/desktop.yml)。在新目录中执行以下命令。[Build.ps1](Build.ps1) 会下载固定版本的上游源码，覆盖定制文件，将安装包和 SHA-256 校验文件写入 `out/`。
 
 ```sh
-git clone --branch v0.2.4 --depth 1 https://github.com/linping404/l4code.git
+git clone --branch v0.2.5 --depth 1 https://github.com/linping404/l4code.git
 cd l4code
 pwsh -File ./Build.ps1
 ```

@@ -20,6 +20,7 @@ import {
   codexCustomEndpoint,
   codexIpCheckHost,
   codexRoutesSpendNativeQuota,
+  codexSupportedRuntimeModes,
   makeCodexSkillsProbe,
   mapCodexModelCapabilities,
 } from "./CodexProvider.ts";
@@ -389,4 +390,20 @@ it("reports native quota only for an OpenAI login on a native route", () => {
   assert.strictEqual(codexIpCheckHost(hub, "chatgpt"), undefined);
   assert.strictEqual(codexIpCheckHost(undefined, "chatgpt"), undefined);
   assert.strictEqual(codexIpCheckHost({}), undefined);
+});
+
+it("offers only the modes whose sandbox Codex's managed requirements allow", () => {
+  assert.deepStrictEqual(
+    codexSupportedRuntimeModes({
+      requirements: { allowedSandboxModes: ["read-only", "workspace-write"] },
+    }),
+    ["approval-required", "auto-accept-edits", "auto"],
+  );
+  assert.deepStrictEqual(
+    codexSupportedRuntimeModes({ requirements: { allowedSandboxModes: ["workspace-write"] } }),
+    ["auto-accept-edits", "auto"],
+  );
+  assert.strictEqual(codexSupportedRuntimeModes({ requirements: null }), undefined);
+  assert.strictEqual(codexSupportedRuntimeModes({ requirements: {} }), undefined);
+  assert.strictEqual(codexSupportedRuntimeModes(undefined), undefined);
 });

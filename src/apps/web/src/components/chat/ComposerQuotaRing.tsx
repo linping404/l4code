@@ -1,3 +1,4 @@
+import type { ServerProvider } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
@@ -6,7 +7,11 @@ import type { ThreadDetailsUsageInput } from "./ThreadDetailsUsage";
 import { useCreditSummary } from "../usage/useCreditSummary";
 import { resolveComposerQuota } from "./ThreadDetailsUsage.logic";
 
-export function ComposerQuotaRing(props: Omit<ThreadDetailsUsageInput, "contextWindow">) {
+export function ComposerQuotaRing(
+  props: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
+    readonly providers: readonly ServerProvider[];
+  },
+) {
   const gt = useGT();
   const minute = useNowMinute();
   const now = Date.parse(`${minute}:00Z`);

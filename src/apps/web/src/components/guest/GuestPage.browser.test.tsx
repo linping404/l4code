@@ -107,6 +107,17 @@ const items: ReadonlyArray<OrchestrationV2TurnItem> = [
     output: { htmlRender: { attachmentId: "thread-a-1", title: "Chart", height: 200 } },
   },
   reply("reply", 3, "Test results\n\n<!--t3-visual:thread-a-1-->\n\nAll checks pass."),
+  // T3 Code sends this itself when a usage limit resets.
+  {
+    ...itemBase("resume", 4),
+    type: "user_message",
+    createdBy: "agent",
+    creationSource: "server",
+    messageId: MessageId.make("resume"),
+    inputIntent: "turn_start",
+    text: "Continue where you left off.",
+    attachments: [],
+  },
 ];
 
 const view: GuestShareView = {
@@ -214,6 +225,14 @@ describe("GuestPage", () => {
         Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
     expect(screen.container.textContent).not.toContain("t3-visual:");
+    // Screen readers name who wrote each message: the owner, the agent, then T3 Code itself.
+    await expect.element(screen.getByText("Continue where you left off.")).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole("heading", { level: 3 })
+        .elements()
+        .map((heading) => heading.textContent),
+    ).toEqual(["Owner", "T3 Code", "T3 Code"]);
     // A finished turn folds its work, as it does for the owner; the command is inside.
     await userEvent.click(screen.getByRole("button", { name: /Worked for/ }));
     await expect.element(screen.getByText("vp run check:changed")).toBeVisible();

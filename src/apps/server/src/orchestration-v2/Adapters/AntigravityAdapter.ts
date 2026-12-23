@@ -2,7 +2,6 @@ import {
   ANTIGRAVITY_DEFAULT_MODEL,
   ProviderDriverKind,
   ProviderInstanceId,
-  type OrchestrationV2ProviderCapabilities,
   type ProviderSetupError,
 } from "@t3tools/contracts";
 import type { SelfInvocation } from "@t3tools/shared/nodeRuntime";
@@ -13,6 +12,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Semaphore from "effect/Semaphore";
 import * as Scope from "effect/Scope";
 import * as EffectAcpErrors from "effect-acp/errors";
@@ -46,10 +46,12 @@ import {
   readAntigravitySubagentTranscript,
 } from "../../provider/acp/AntigravityChildWork.ts";
 import { readAntigravityClientTextFile } from "../../provider/acp/AntigravityClientFiles.ts";
+import { antigravitySessionBelongsToOtherWorkspace } from "../../provider/acp/AntigravitySessionFiles.ts";
 import { watchAntigravityPromptOutcome } from "../../provider/acp/AntigravityTurnOutcome.ts";
 import {
   antigravityApprovalOptions,
   antigravityApprovalPresentation,
+  antigravityChildToolSessionId,
   antigravitySwarmAddChildSessionId,
   antigravitySwarmAddModel,
   antigravityToolMayChangeOutlivingSubagents,
@@ -61,41 +63,39 @@ import {
   createAntigravityPromptSteerBoundary,
   extractAntigravityElicitationForm,
   extractAntigravityUserInputQuestion,
+  isAntigravityForwardedChildToolUpdate,
   makeAntigravityReadRepair,
   makeAntigravityUpdateStepsPlans,
   makeAntigravityUserInputResponse,
   normalizeAntigravityToolCall,
 } from "../../provider/acp/AntigravityProtocol.ts";
+import {
+  antigravityPromptFailure,
+  diagnoseAntigravityExit,
+} from "../../provider/acp/AntigravityPromptFailure.ts";
 import { isAntigravitySignInRequiredError } from "../../provider/antigravityAuthSupport.ts";
 import {
-  AcpProviderCapabilitiesV2,
-  makeAcpAdapterV2,
-  type AcpAdapterV2Flavor,
-  type AcpAdapterV2RuntimeInput,
+  makeAcpAdapter,
+  type AcpAdapterFlavor,
+  type AcpAdapterRuntimeInput,
 } from "@t3tools/provider-acp/server/adapter";
 
-const ANTIGRAVITY_PROVIDER = ProviderDriverKind.make("antigravity");
+import { AntigravityProviderCapabilities } from "../../provider/acp/AntigravityConfig.ts";
 
-const AntigravityProviderCapabilitiesV2 = {
-  ...AcpProviderCapabilitiesV2,
-  sessions: {
-    ...AcpProviderCapabilitiesV2.sessions,
-    supportsModelSwitchInSession: true,
-    supportsRuntimeModeSwitchInSession: true,
-  },
-  tools: {
-    ...AcpProviderCapabilitiesV2.tools,
-    supportsMcpTools: true,
-    supportsBackgroundWait: true,
-  },
-  subagents: {
-    ...AcpProviderCapabilitiesV2.subagents,
-    supportsSubagents: true,
-  },
-} satisfies OrchestrationV2ProviderCapabilities;
+const ANTIGRAVITY_IDLE_TIMEOUT_MS = 30 * 60_000;
+const ANTIGRAVITY_PROVIDER = ProviderDriverKind.make("antigravity");
+// Updates agy sends only once it works on a prompt, unlike session metadata.
+const ANTIGRAVITY_PROMPT_ACTIVITY: ReadonlySet<string> = new Set([
+  "user_message_chunk",
+  "agent_message_chunk",
+  "agent_thought_chunk",
+  "tool_call",
+  "tool_call_update",
+  "plan",
+]);
 
 /** Thread variables reach the driver here; `makeAntigravityAcpRuntime` never reads them. */
-export type AntigravityAdapterV2RuntimeInput = Omit<
+export type AntigravityAdapterRuntimeInput = Omit<
   AntigravityAcpRuntimeInput,
   "spawn" | "childProcessSpawner"
 > & {
@@ -103,11 +103,11 @@ export type AntigravityAdapterV2RuntimeInput = Omit<
   readonly profileMcpLogFile?: string;
 };
 
-export interface AntigravityAdapterV2Options {
+export interface AntigravityAdapterOptions {
   readonly instanceId: ProviderInstanceId;
   readonly selfInvocation: SelfInvocation;
   readonly makeRuntime: (
-    input: AntigravityAdapterV2RuntimeInput,
+    input: AntigravityAdapterRuntimeInput,
   ) => Effect.Effect<
     AcpSessionRuntime.AcpSessionRuntime["Service"],
     EffectAcpErrors.AcpError | ProviderSetupError,
@@ -121,9 +121,9 @@ export interface AntigravityAdapterV2Options {
     cwd: string,
     session?: { readonly resumed: boolean },
   ) => Effect.Effect<void>;
-  readonly onSessionEvent?: AcpAdapterV2Flavor["onSessionEvent"];
-  readonly nativeLogging?: Parameters<typeof makeAcpAdapterV2>[0]["nativeLogging"];
-  readonly continuationRequests?: Parameters<typeof makeAcpAdapterV2>[0]["continuationRequests"];
+  readonly onSessionEvent?: AcpAdapterFlavor["onSessionEvent"];
+  readonly nativeLogging?: Parameters<typeof makeAcpAdapter>[0]["nativeLogging"];
+  readonly continuationRequests?: Parameters<typeof makeAcpAdapter>[0]["continuationRequests"];
   /** The agent's GEMINI_HOME. Its session logs show turns that ended on an upstream error. */
   readonly profileDirectory?: string;
 }
@@ -132,7 +132,7 @@ export interface AntigravityAdapterV2Options {
  * Native subagent tools report no child session ids, so children stay read-only.
  * Only permission prompts carry the launch; NativeChildWorkQuery matches their ids by this text.
  */
-const extractAntigravitySubagentUpdate: NonNullable<AcpAdapterV2Flavor["extractSubagentUpdate"]> = (
+const extractAntigravitySubagentUpdate: NonNullable<AcpAdapterFlavor["extractSubagentUpdate"]> = (
   toolCall,
 ) => {
   if (classifyAntigravitySubagentToolCall(toolCall) !== "subagent") {
@@ -167,16 +167,16 @@ interface AntigravityFlavorServices {
 }
 
 export function makeAntigravityAcpAdapterFlavor(
-  options: AntigravityAdapterV2Options & AntigravityFlavorServices,
-): AcpAdapterV2Flavor {
+  options: AntigravityAdapterOptions & AntigravityFlavorServices,
+): AcpAdapterFlavor {
   const { profileDirectory, turnPricing } = options;
   const antigravityClientFileRoots = (cwd: string | null, extraRoots: ReadonlyArray<string>) => [
     ...(cwd === null ? [] : [cwd]),
     ...extraRoots,
     options.host.paths.attachmentsDir,
   ];
-  const makeRuntime = Effect.fn("AntigravityAdapterV2.makeRuntime")(
-    function* (input: AcpAdapterV2RuntimeInput) {
+  const makeRuntime = Effect.fn("AntigravityAdapter.makeRuntime")(
+    function* (input: AcpAdapterRuntimeInput) {
       const scope = yield* Scope.fork(yield* Effect.scope);
       const profileMcpLogFile =
         profileDirectory === undefined
@@ -197,14 +197,28 @@ export function makeAntigravityAcpAdapterFlavor(
             ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
             clientFileReads: true,
             sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
+            eagerMcpServers: ["t3-code"],
           }),
         )
         .pipe(Effect.provideService(Scope.Scope, scope));
+      const prompt: typeof runtime.prompt = (...args) =>
+        runtime.prompt(...args).pipe(
+          Effect.catchTags({
+            AcpProcessExitedError: (error) =>
+              diagnoseAntigravityExit(error, profileMcpLogFile).pipe(
+                Effect.provideService(FileSystem.FileSystem, options.fileSystem),
+              ),
+          }),
+        );
       // Repair keeps state across updates, so each runtime must have one session-update handler.
       const reads = makeAntigravityReadRepair();
       const plans = makeAntigravityUpdateStepsPlans();
       // Served reads are reported from the read handler, so they take turns with agent updates.
       const updates = yield* Semaphore.make(1);
+      const startOrder = yield* Semaphore.make(1);
+      let startupActivity: Deferred.Deferred<void> | undefined;
+      let startupDone = false;
+      let cancels = 0;
       let projectUpdate: Parameters<typeof runtime.handleSessionUpdate>[0] | undefined;
       return {
         ...runtime,
@@ -213,7 +227,13 @@ export function makeAntigravityAcpAdapterFlavor(
             handler(request, context).pipe(
               Effect.onExit((exit) => {
                 const served = reads.attempted(request.path, Exit.isSuccess(exit));
-                if (served === undefined || projectUpdate === undefined) return Effect.void;
+                if (
+                  served === undefined ||
+                  projectUpdate === undefined ||
+                  antigravityChildToolSessionId(served.toolCallId, served.sessionId) !== undefined
+                ) {
+                  return Effect.void;
+                }
                 return updates
                   .withPermit(
                     projectUpdate({
@@ -229,63 +249,125 @@ export function makeAntigravityAcpAdapterFlavor(
               }),
             ),
           ),
-        prompt: Effect.fn("AntigravityAdapterV2.prompt")(function* (
+        prompt: Effect.fn("AntigravityAdapter.prompt")(function* (
           payload: Parameters<typeof runtime.prompt>[0],
           promptOptions?: Parameters<typeof runtime.prompt>[1],
         ) {
-          if (
-            !profileMcpChecked &&
-            profileDirectory !== undefined &&
-            profileMcpLogFile !== undefined
-          ) {
-            const stopped = yield* Deferred.make<void>();
-            stopProfileMcpWait = stopped;
-            const ready = yield* waitForAntigravityProfileMcpServers(
-              profileDirectory,
-              profileMcpLogFile,
-            ).pipe(
-              Effect.provideService(FileSystem.FileSystem, options.fileSystem),
-              Effect.provideService(Path.Path, options.path),
-              Effect.as(true),
-              Effect.raceFirst(Deferred.await(stopped).pipe(Effect.as(false))),
-              Effect.ensuring(Effect.sync(() => (stopProfileMcpWait = undefined))),
-            );
-            if (!ready) {
-              // Stop came before the prompt reached agy, so its cancel had nothing to target.
-              if (promptOptions?.dispatched) {
-                yield* Deferred.succeed(promptOptions.dispatched, undefined);
-              }
-              return { stopReason: "cancelled" as const };
-            }
-            profileMcpChecked = true;
-          }
-          reads.reset();
           if (turnPricing) yield* turnPricing.warm;
-          return yield* runtime.prompt(payload, promptOptions);
+          if (startupDone || profileDirectory === undefined || profileMcpLogFile === undefined) {
+            reads.reset();
+            return yield* prompt(payload, promptOptions);
+          }
+          // A steer sent while the first prompt starts up must reach agy after that prompt.
+          const dispatched = promptOptions?.dispatched ?? (yield* Deferred.make<void>());
+          const cancelsBefore = cancels;
+          const sending = yield* startOrder.withPermit(
+            Effect.gen(function* () {
+              // Stop cancels a prompt that waited for its turn as well as the one ahead of it.
+              if (cancels !== cancelsBefore) {
+                yield* Deferred.succeed(dispatched, undefined);
+                return undefined;
+              }
+              if (!profileMcpChecked) {
+                const stopped = yield* Deferred.make<void>();
+                stopProfileMcpWait = stopped;
+                const ready = yield* waitForAntigravityProfileMcpServers(
+                  profileDirectory,
+                  profileMcpLogFile,
+                ).pipe(
+                  Effect.provideService(FileSystem.FileSystem, options.fileSystem),
+                  Effect.provideService(Path.Path, options.path),
+                  Effect.as(true),
+                  Effect.raceFirst(Deferred.await(stopped).pipe(Effect.as(false))),
+                  Effect.ensuring(Effect.sync(() => (stopProfileMcpWait = undefined))),
+                );
+                if (!ready) {
+                  // Stop came before the prompt reached agy, so its cancel had nothing to target.
+                  yield* Deferred.succeed(dispatched, undefined);
+                  return undefined;
+                }
+                profileMcpChecked = true;
+              }
+              reads.reset();
+              const first = startupDone ? undefined : yield* Deferred.make<void>();
+              startupActivity = first;
+              const sending = yield* prompt(payload, { ...promptOptions, dispatched }).pipe(
+                Effect.forkChild({ startImmediately: true }),
+              );
+              // agy takes concurrent prompts in any order, so a steer behind the first prompt
+              // waits until agy works on it. Later prompts bypass the gate entirely.
+              yield* Effect.raceFirst(
+                Deferred.await(dispatched).pipe(
+                  Effect.andThen(first === undefined ? Effect.void : Deferred.await(first)),
+                ),
+                Fiber.await(sending),
+              );
+              startupActivity = undefined;
+              startupDone = true;
+              return sending;
+            }),
+          );
+          if (sending === undefined) return { stopReason: "cancelled" as const };
+          return yield* Fiber.join(sending);
         }),
-        cancel: Effect.suspend(() =>
-          stopProfileMcpWait === undefined
+        cancel: Effect.suspend(() => {
+          cancels += 1;
+          return stopProfileMcpWait === undefined
             ? Effect.void
-            : Deferred.succeed(stopProfileMcpWait, undefined),
-        ).pipe(Effect.andThen(runtime.cancel)),
+            : Deferred.succeed(stopProfileMcpWait, undefined);
+        }).pipe(Effect.andThen(runtime.cancel)),
         handleSessionUpdate: (handler) => {
           projectUpdate = handler;
           return runtime.handleSessionUpdate((notification) => {
-            const update = plans(reads.repair(notification));
-            return update === undefined ? Effect.void : updates.withPermit(handler(update));
+            const started =
+              startupActivity !== undefined &&
+              ANTIGRAVITY_PROMPT_ACTIVITY.has(notification.update.sessionUpdate)
+                ? Deferred.succeed(startupActivity, undefined)
+                : Effect.void;
+            // Read repair still tracks child file reads so their fs/read_text_file RPCs stay paired.
+            const repaired = reads.repair(notification);
+            if (isAntigravityForwardedChildToolUpdate(repaired)) return started;
+            const update = plans(repaired);
+            return started.pipe(
+              Effect.andThen(
+                update === undefined ? Effect.void : updates.withPermit(handler(update)),
+              ),
+            );
           });
         },
-        start: () =>
-          runtime.start().pipe(
-            Effect.tap(
-              (started) =>
-                options.onSessionStarted?.(started, input.cwd, {
-                  resumed:
-                    input.resumeSessionId !== undefined &&
-                    started.sessionId === input.resumeSessionId,
-                }) ?? Effect.void,
-            ),
+        start: Effect.fn("AntigravityAdapter.start")(
+          function* () {
+            const { resumeSessionId } = input;
+            if (
+              resumeSessionId !== undefined &&
+              profileDirectory !== undefined &&
+              (yield* antigravitySessionBelongsToOtherWorkspace({
+                profileDirectory,
+                sessionId: resumeSessionId,
+                cwd: input.cwd,
+              }).pipe(
+                Effect.provideService(FileSystem.FileSystem, options.fileSystem),
+                Effect.provideService(Path.Path, options.path),
+              ))
+            ) {
+              // A failed resume makes the adapter start a fresh session with the thread's history.
+              return yield* new EffectAcpErrors.AcpRequestError({
+                code: -32602,
+                method: "session/resume",
+                errorMessage: "The Antigravity session belongs to another workspace.",
+              });
+            }
+            return yield* runtime.start();
+          },
+          Effect.tap(
+            (started) =>
+              options.onSessionStarted?.(started, input.cwd, {
+                resumed:
+                  input.resumeSessionId !== undefined &&
+                  started.sessionId === input.resumeSessionId,
+              }) ?? Effect.void,
           ),
+        ),
       } satisfies typeof runtime;
     },
     Effect.provideService(SecureRandom.SecureRandom, options.random),
@@ -301,7 +383,7 @@ export function makeAntigravityAcpAdapterFlavor(
     runtimeHarness: "Antigravity",
     runtimeInstructions:
       "For file searches with rg or rg.exe, pass an explicit path (use . for the current directory). Otherwise rg can wait indefinitely for stdin. Cancel superseded searches before finishing.",
-    capabilities: AntigravityProviderCapabilitiesV2,
+    capabilities: AntigravityProviderCapabilities,
     supportsNativeGoals: options.supportsNativeGoals ?? Effect.succeed(false),
     // Agents that advertise HTTP MCP skip the stdio bridge process; others keep stdio.
     mcpOverHttp: true,
@@ -322,6 +404,7 @@ export function makeAntigravityAcpAdapterFlavor(
       ),
     // Loading history replays tool calls; resume avoids replay.
     preferResumeSession: true,
+    idleTimeoutMs: ANTIGRAVITY_IDLE_TIMEOUT_MS,
     // agy auto-resumes interrupted sessions during startup before session/resume attaches T3 MCP;
     // cancelling before the restart continuation keeps MCP tools bound to the resumed turn.
     cancelResumedSessionBeforeRestartContinuation: true,
@@ -350,7 +433,7 @@ export function makeAntigravityAcpAdapterFlavor(
     steersWithPrompt: antigravitySteersWithPrompt,
     promptSteerBoundary: createAntigravityPromptSteerBoundary,
     ...(options.onSessionEvent === undefined ? {} : { onSessionEvent: options.onSessionEvent }),
-    applyModelSelection: Effect.fn("AntigravityAdapterV2.applyModelSelection")(function* ({
+    applyModelSelection: Effect.fn("AntigravityAdapter.applyModelSelection")(function* ({
       runtime,
       modelSelection,
     }) {
@@ -392,6 +475,7 @@ export function makeAntigravityAcpAdapterFlavor(
     supportsImagePrompts: true,
     compactViaAdvertisedCommand: true,
     requiresSignIn: isAntigravitySignInRequiredError,
+    promptFailure: antigravityPromptFailure,
     checksVersionAtHandshake: true,
     // Antigravity can leave a prompt open without updates; long tools and approvals pause this.
     promptInactivityTimeout: "15 minutes",
@@ -411,12 +495,20 @@ export function makeAntigravityAcpAdapterFlavor(
           beginOutputTiming: antigravityOutputTiming(profileDirectory),
           watchPromptOutcome: (sessionId, turnStart) =>
             watchAntigravityPromptOutcome(profileDirectory, sessionId, turnStart),
-          subagentsOutlivingPrompt: ({ sessionId, nativeTaskIds, childSessionIds }) =>
+          subagentsOutlivingPrompt: ({
+            sessionId,
+            nativeTaskIds,
+            childSessionIds,
+            parkedChildrenOnly,
+            parkedTaskIds,
+          }) =>
             readAntigravityChildrenAtWork({
               profileDirectory,
               rootSessionId: sessionId,
               toolCallIds: nativeTaskIds,
               ...(childSessionIds === undefined ? {} : { childSessionIds }),
+              ...(parkedChildrenOnly === undefined ? {} : { parkedChildrenOnly }),
+              ...(parkedTaskIds === undefined ? {} : { parkedTaskIds }),
             }),
           toolMayChangeOutlivingSubagents: antigravityToolMayChangeOutlivingSubagents,
           outlivingSubagentsAtWork: ({ sessionId }) =>
@@ -455,8 +547,8 @@ export function makeAntigravityAcpAdapterFlavor(
   };
 }
 
-export const makeAntigravityAdapterV2 = Effect.fn("makeAntigravityAdapterV2")(function* (
-  options: AntigravityAdapterV2Options,
+export const makeAntigravityAdapter = Effect.fn("makeAntigravityAdapter")(function* (
+  options: AntigravityAdapterOptions,
 ) {
   const services: AntigravityFlavorServices = {
     turnPricing: Option.getOrUndefined(yield* Effect.serviceOption(TurnPricing.TurnPricing)),
@@ -465,7 +557,7 @@ export const makeAntigravityAdapterV2 = Effect.fn("makeAntigravityAdapterV2")(fu
     path: yield* Path.Path,
     host: yield* ProviderHost.ProviderHost,
   };
-  return yield* makeAcpAdapterV2({
+  return yield* makeAcpAdapter({
     instanceId: options.instanceId,
     flavor: makeAntigravityAcpAdapterFlavor({ ...options, ...services }),
     selfInvocation: options.selfInvocation,

@@ -18,6 +18,9 @@ it("最近会话保留小时数可输入、重载并重置", async () => {
     </SettingsScopeProvider>
   );
   await using screen = await render(ui);
+  const badges = screen.container.querySelectorAll('[data-slot="diy-badge"]');
+  expect(badges).toHaveLength(1);
+  expect(badges[0]).toHaveAttribute("aria-hidden", "false");
   const field = screen.getByLabelText("Recent thread read retention (hours)", { exact: true });
   await expect.element(field).toHaveValue("8");
   await field.fill("12");

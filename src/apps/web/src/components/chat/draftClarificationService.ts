@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import { IS_L4_PUBLIC_BUILD } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
-import { splitPromptIntoComposerSegments } from "../../composer-editor-mentions";
+import { splitPromptIntoComposerSegments } from "@t3tools/client-runtime/composer-editor/mentions";
 import { useLocalStorage, writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import {
   type DraftClarification,

@@ -1,3 +1,23 @@
+# v0.2.5
+
+## L4 Code 0.2.5 · 基于 T3 Code 0.1.17
+
+- **会话分叉**　输入 `/fork`，从上一次完整回复另开会话，保留此前的对话内容。
+- **找回历史会话**　在设置中搜索已归档会话，直接只读查看。两个汉字的关键词也能搜到更早的消息。
+- **多任务与稳定性**　可展开后台任务详情。引入官方长会话渲染优化、Windows 后台进程保护和 Antigravity 工具加载修复，保留侧栏悬浮回复、收藏和项目便签。
+- **细节修复**　辅助生成使用 Codex 积分前核对个人消费上限。移除增强页“最近会话已读保留”旁重复的 `++` 标识。
+
+Windows x64 用户可在「设置 → 关于」检查更新。首次启动会升级本地数据库，大型会话库可能需要更久，请等待完成。建议升级前备份数据。macOS 和 Linux 请[从源码构建](https://github.com/linping404/l4code/blob/v0.2.5/README.md#macos-和-linux)，本次未在这两个平台实测。
+
+## L4 Code 0.2.5 · Based on T3 Code 0.1.17
+
+- **Fork a conversation** with `/fork` to branch from the last completed reply with the conversation so far.
+- **Find older work** with archived thread search and read-only viewing. Two-character Chinese queries now reach older messages.
+- **Track background work** with expandable details. This release includes upstream improvements to long conversations, Windows background processes and Antigravity tool loading. Hover replies, favorites and project notes remain available.
+- **Fixes** include checking individual Codex spending limits before auxiliary requests use credits and removing a redundant `++` badge on the enhancements page.
+
+Windows x64 users can check for updates in Settings → About. Back up your data first and allow time for the local database upgrade on first launch. For macOS and Linux, [build from source](https://github.com/linping404/l4code/blob/v0.2.5/README.en.md). Neither platform was tested for this release.
+
 # v0.2.4
 
 [中文版](https://github.com/linping404/l4code/blob/main/README.md) · [English guide](https://github.com/linping404/l4code/blob/main/README.en.md) · [隐私说明 / Privacy](https://github.com/linping404/l4code/blob/v0.2.4/PRIVACY.md)

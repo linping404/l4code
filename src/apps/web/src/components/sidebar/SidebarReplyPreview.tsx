@@ -10,7 +10,7 @@ import { ArrowUpIcon, ArrowUpRightIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { create } from "zustand";
 
-import { composerRequiresModifier } from "../../composer-logic";
+import { composerRequiresModifier } from "@t3tools/client-runtime/composer-shortcut-context";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useStartUserThreadTurn } from "../../hooks/useThreadPin";
 import { newMessageId } from "../../lib/utils";
