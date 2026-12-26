@@ -4,16 +4,23 @@ on:
     branches: ["test/desktop-*"]
   workflow_dispatch:
     inputs:
-      all_platforms:
-        description: "Include macOS and Linux alongside Windows x64"
-        type: boolean
-        default: false
+      platform:
+        description: "Build target (macos-arm64 = Apple Silicon)"
+        type: choice
+        required: true
+        default: windows-x64
+        options:
+          - windows-x64
+          - macos-arm64
+          - macos-x64
+          - linux-x64
+          - all
 
 permissions:
   contents: read
 
 concurrency:
-  group: l4-desktop-${{ github.ref }}
+  group: l4-desktop-${{ github.ref }}-${{ inputs.platform || 'windows-x64' }}
   cancel-in-progress: true
 
 jobs:
@@ -21,11 +28,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: >-
-          ${{ fromJSON(inputs.all_platforms &&
-            '[{"os":"windows-2025","platform":"windows-x64"},{"os":"ubuntu-24.04","platform":"linux-x64"},{"os":"macos-26","platform":"macos-arm64"},{"os":"macos-26-intel","platform":"macos-x64"}]' ||
-            '[{"os":"windows-2025","platform":"windows-x64"}]') }}
-    runs-on: ${{ matrix.os }}
+        platform: >-
+          ${{ fromJSON(inputs.platform == 'all' &&
+            '["windows-x64","macos-arm64","macos-x64","linux-x64"]' ||
+            format('["{0}"]', inputs.platform || 'windows-x64')) }}
+    runs-on: >-
+      ${{ fromJSON('{"windows-x64":"windows-2025","macos-arm64":"macos-26","macos-x64":"macos-26-intel","linux-x64":"ubuntu-24.04"}')[matrix.platform] }}
+    env:
+      CROSS_BUILD_ARM64: ${{ matrix.platform == 'macos-x64' && inputs.platform == 'all' }}
     name: ${{ matrix.platform }}
     timeout-minutes: 60
     steps:
@@ -44,13 +54,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libsecret-1-dev imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1 xvfb xauth
       - name: Install the Apple Silicon Rust target on Intel
-        if: matrix.platform == 'macos-x64'
+        if: env.CROSS_BUILD_ARM64 == 'true'
         run: rustup target add aarch64-apple-darwin
       - name: Build desktop packages
         shell: pwsh
         run: |
-          $intelMac = $IsMacOS -and $env:RUNNER_ARCH -eq 'X64'
-          ./Build.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP l4) -AlsoBuildMacArm64:$intelMac
+          ./Build.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP l4) -AlsoBuildMacArm64:($env:CROSS_BUILD_ARM64 -eq 'true')
           cargo test --locked --manifest-path (Join-Path $env:RUNNER_TEMP 'l4/source/native/l4-update-helper/Cargo.toml')
       - name: Verify package checksums
         shell: pwsh
@@ -78,7 +87,7 @@ jobs:
           lipo "$app/Contents/MacOS/L4 Code" -verify_arch "$(uname -m)"
           node Smoke.mjs "$RUNNER_TEMP/l4/source" "$app/Contents/MacOS/L4 Code" "$RUNNER_TEMP/screens"
       - name: Check the cross-built Apple Silicon package without launching it
-        if: matrix.platform == 'macos-x64'
+        if: env.CROSS_BUILD_ARM64 == 'true'
         run: |
           mount="$RUNNER_TEMP/arm-volume"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*-macos-arm64.dmg
