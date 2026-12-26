@@ -1,4 +1,6 @@
-import type { RunId, ThreadTopicDirectory, VcsStatusResult } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadTopicDirectory } from "@t3tools/contracts/orchestrationV2";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { normalizeFileMetadataPath } from "@t3tools/shared/path";
 import { classifyChangedFile } from "@t3tools/shared/changedFileKind";

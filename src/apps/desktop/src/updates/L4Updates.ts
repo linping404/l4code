@@ -7,7 +7,7 @@ import type {
   L4UpdateModeReason,
   L4UpdateRequest,
   L4UpdateState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import { DIY_VERSION } from "@t3tools/shared/diyBranding";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import type { L4InstallDecision } from "./L4InstallMode.ts";

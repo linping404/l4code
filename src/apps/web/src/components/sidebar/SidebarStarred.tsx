@@ -6,13 +6,11 @@ import {
 } from "@t3tools/client-runtime/state/shell";
 import { type ArchivedSnapshotEntry } from "@t3tools/client-runtime/state/threads";
 import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
-import {
-  AuthOrchestrationOperateScope,
-  isListedThreadLineage,
-  isThreadStarred,
-  type ContextMenuSource,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { isThreadStarred } from "@t3tools/contracts/threadTags";
+import { type ContextMenuSource } from "@t3tools/contracts/ipc";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { ArchiveIcon, StarIcon } from "lucide-react";
 import { memo } from "react";
 import { T, useGT } from "gt-react";

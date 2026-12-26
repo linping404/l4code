@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { deriveProviderInstanceEntries } from "../src/providerInstances";
 import type { ModelPreset } from "../src/components/chat/modelPresets";
 

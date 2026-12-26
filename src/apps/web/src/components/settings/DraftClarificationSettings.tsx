@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { useGT } from "gt-react";
 import { getTextGenerationModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
@@ -27,7 +27,11 @@ export function DraftClarificationSettings({
   const selection = config.model ?? settings.textGenerationModelSelection;
   const save = (model: typeof selection) => update({ ...config, model });
   const modes = { off: gt`Off`, manual: gt`Manual`, auto: gt`Automatic` };
-  const disabled = useScopedModelDisabledReason(settings, targets.entries, true);
+  const disabled = useScopedModelDisabledReason(
+    "textGenerationModelSelection",
+    settings,
+    targets.entries,
+  );
   const entry = targets.entries.find((e) => e.instanceId === selection.instanceId);
   const activeId = selection.instanceId;
   return (

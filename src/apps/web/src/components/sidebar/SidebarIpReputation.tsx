@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
-import { PROVIDER_IP_SOURCES, type ProviderIpReputation } from "@t3tools/contracts";
+import { PROVIDER_IP_SOURCES, type ProviderIpReputation } from "@t3tools/contracts/server";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useLocalStorage } from "../../hooks/useLocalStorage";

@@ -5,7 +5,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
-import type { L4UpdateMode, L4UpdateModeReason } from "@t3tools/contracts";
+import type { L4UpdateMode, L4UpdateModeReason } from "@t3tools/contracts/ipc";
 import { DIY_APP_ID, DIY_APP_NAME, DIY_VERSION } from "@t3tools/shared/diyBranding";
 import type { L4Target } from "./L4UpdateFeed.ts";
 

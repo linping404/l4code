@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import { RunId } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts/baseSchemas";
 import { applyClassification, emptyDirectory, topicPrompt } from "./threadTopicClassification.ts";
 
 const run = (i: number) => RunId.make("run" + i);

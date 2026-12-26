@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { RunId, ScopedThreadRef } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { msg, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, Clock3Icon } from "lucide-react";

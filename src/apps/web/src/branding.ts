@@ -1,5 +1,5 @@
 import { DIY_APP_NAME, DIY_DOWNLOAD_URL } from "@t3tools/shared/diyBranding";
-import type { DesktopAppBranding } from "@t3tools/contracts";
+import type { DesktopAppBranding } from "@t3tools/contracts/ipc";
 import {
   formatAppDisplayName,
   resolveHostedAppChannelLabel,

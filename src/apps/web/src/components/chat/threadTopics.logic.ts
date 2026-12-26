@@ -1,5 +1,6 @@
 import { cleanTopicText } from "@t3tools/shared/threadTopics";
-import type { MessageId, RunId, ThreadTopicDirectory } from "@t3tools/contracts";
+import type { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadTopicDirectory } from "@t3tools/contracts/orchestrationV2";
 import type {
   ThreadStructure,
   ThreadStructureVisibleTurnItem,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { RunId, ThreadId } from "@t3tools/contracts";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { makeThreadFixture } from "../../test-fixtures";
 import { listRecentThreads } from "./useRecentThreads";

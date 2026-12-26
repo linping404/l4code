@@ -1,4 +1,5 @@
-import { type ProjectId, TextGenerationError } from "@t3tools/contracts";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import { normalizeCliError } from "@t3tools/provider-core/server/textGenerationUtils";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
@@ -32,7 +33,7 @@ interface Prepared extends Setup {
   readonly expiresAt: number;
 }
 interface Pending {
-  readonly done: Deferred.Deferred<CodexSchema.V2TurnCompletedNotification__Turn>;
+  readonly done: Deferred.Deferred<CodexSchema.V2Turn>;
   turnId?: string;
   answer?: string;
   finished: boolean;
@@ -197,7 +198,7 @@ export const makeCodexGenerationPool = Effect.fn("makeCodexGenerationPool")(func
       const { operation, model, effort, serviceTier } = input;
       const tier = serviceTier ? { serviceTier } : {};
       const job: Pending = {
-        done: yield* Deferred.make<CodexSchema.V2TurnCompletedNotification__Turn>(),
+        done: yield* Deferred.make<CodexSchema.V2Turn>(),
         finished: false,
       };
       let threadId: string | undefined;

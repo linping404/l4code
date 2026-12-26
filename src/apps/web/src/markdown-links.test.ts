@@ -1,5 +1,5 @@
 import { PrimaryConnectionTarget, SshConnectionTarget } from "@t3tools/client-runtime/connection";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -79,9 +79,7 @@ describe("resolveInlineCodeFileLinkMeta", () => {
     ).toBeNull();
     expect(resolveInlineCodeFileLinkMeta("example.com:8080", "/Users/demo/project")).toBeNull();
     expect(resolveInlineCodeFileLinkMeta("10.0.0.1:80:1", "/Users/demo/project")).toBeNull();
-    expect(
-      resolveInlineCodeFileLinkMeta("localhost/index.html", "/Users/demo/project"),
-    ).toBeNull();
+    expect(resolveInlineCodeFileLinkMeta("localhost/index.html", "/Users/demo/project")).toBeNull();
     expect(
       resolveInlineCodeFileLinkMeta("example.uk/index.html", "/Users/demo/project"),
     ).toBeNull();

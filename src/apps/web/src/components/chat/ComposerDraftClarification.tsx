@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  OrchestrationV2RpcSchemas,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2RpcSchemas } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
 import { textGenerationFailureMessage } from "./textGenerationFailureMessage";
 import {

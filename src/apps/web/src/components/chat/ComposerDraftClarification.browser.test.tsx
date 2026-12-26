@@ -1,11 +1,8 @@
 import "~/index.css";
 
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  type OrchestrationV2RpcSchemas,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type OrchestrationV2RpcSchemas } from "@t3tools/contracts/orchestrationV2";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

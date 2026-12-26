@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { useQuietThreadProjection } from "../../state/entities";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatPercent, formatTokens } from "@t3tools/shared/usageFormat";
 import { useGT, useMessages } from "gt-react";
@@ -377,12 +378,14 @@ function SpeedMeter(props: SummaryProps) {
 export function ComposerMetrics({
   environmentId,
   context,
-  projection,
+  threadRef,
 }: {
   environmentId: EnvironmentId;
   context: ContextWindowSnapshot | null;
-  projection: ThreadStructure;
+  threadRef: ScopedThreadRef;
 }) {
+  const projection = useQuietThreadProjection(threadRef)?.projection;
+  if (!projection) return null;
   const index = getRunReports(projection);
   const stats = recentOutputStats(index.reports, projection.thread.activeProviderThreadId);
   const showSummary = stats !== null || index.total.counted > 0;

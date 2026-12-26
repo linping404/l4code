@@ -1,4 +1,6 @@
-import type { ServerSettings, TurnTokenUsage, UsageProviderKind } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import type { UsageSpeed } from "@t3tools/provider-core/server/usage";
 import { basePrices, fallbackFastMultiplier } from "@t3tools/shared/turnPrices";
 import * as Context from "effect/Context";
@@ -8,7 +10,7 @@ import {
   createOverrideRateTable,
   lookupRate,
   parseRateTable,
-  priceUsage,
+  priceUsageWithCacheSavings,
   recordRate,
   type RateTable,
 } from "./usagePricing.ts";
@@ -138,7 +140,7 @@ export function estimateTurnCost(
     const uncachedInputTokens =
       request.inputTokens - request.cachedInputTokens - cacheCreationTokens;
     if (uncachedInputTokens < 0) return null;
-    const priced = priceUsage(
+    const priced = priceUsageWithCacheSavings(
       table,
       {
         ...pricingModel,

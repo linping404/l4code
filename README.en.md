@@ -8,7 +8,7 @@
 
 L4 Code is an open-source, cross-platform desktop app for managing AI coding sessions across projects. This unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) brings Codex, Claude Code and other coding agents together in one window.
 
-[Download the Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest) for v0.2.5. On macOS and Linux, [build from source](#macos-and-linux).
+[Download the Windows x64 ZIP](https://github.com/linping404/l4code/releases/latest) for v0.2.6. On macOS and Linux, [build from source](#macos-and-linux).
 
 When several tasks are running in parallel, hover over another thread to preview it and reply without leaving your current conversation. Pin threads across projects, browse AI-generated topic summaries and keep project notes to pick up where you left off.
 
@@ -41,7 +41,7 @@ As AI grows more capable, agents can take on more tasks at once. That leaves one
 <table>
   <tr>
     <td width="53%" valign="middle">
-      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Recent Threads</strong><br><br>Threads across projects are sorted by the time of the last user message. Active tasks, unread replies and requests for approval or input stay visible. After a user reads a thread and leaves it, the thread stays on the list for a configurable period, eight hours by default.<br><br>
+      <img src="screenshots/new.png" width="33" height="16" alt="NEW"> <strong>Recent Threads</strong><br><br>Threads across projects are sorted by the time of the last user message. Active tasks, unread replies and requests for approval or input stay visible. After a user reads a thread and leaves it, the thread stays on the list for a configurable period, eight hours by default. Use <kbd>Ctrl+Tab</kbd> and <kbd>Ctrl+Shift+Tab</kbd> to cycle through Recent Threads only.<br><br>
       <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> <strong>Cross-project pins</strong><br><br>Threads from different projects can be pinned together. Sending a message moves that thread to the top. Agent replies do not affect the order.<br><br>
       <img src="screenshots/plus-plus.png" width="27" height="16" alt="++"> <strong>Number shortcuts</strong><br><br>Hold <code>Ctrl</code> to see shortcuts, then press <code>1</code> through <code>9</code>. A thread has the same shortcut in every section, such as <code>Ctrl + 2</code> for “A11y tests”.
     </td>
@@ -267,20 +267,22 @@ Windows x64 请从 GitHub Releases 下载 ZIP，macOS 和 Linux 请从源码构�
 完成后请启动应用，告诉我版本、安装位置和验证结果。
 ```
 
-## 4. Download L4 Code 0.2.5
+## 4. Download L4 Code 0.2.6
+
+Before upgrading, finish active tasks, quit the app and back up `%LOCALAPPDATA%\L4 Code`. Allow time for the database upgrade on first launch. On Windows, closing the window keeps the app running in the system tray by default. Quit from the tray menu or disable this behavior in Settings → Labs.
 
 | Platform | Download and verify | Installation |
 | --- | --- | --- |
-| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.5/L4-Code-0.2.5-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.5/L4-Code-0.2.5-windows-x64.zip.sha256) | Extract the archive into a dedicated folder (e.g. `%LOCALAPPDATA%\Programs\L4 Code\`) and run `L4 Code.exe` |
+| Windows x64 | [zip](https://github.com/linping404/l4code/releases/download/v0.2.6/L4-Code-0.2.6-windows-x64.zip) · [SHA-256](https://github.com/linping404/l4code/releases/download/v0.2.6/L4-Code-0.2.6-windows-x64.zip.sha256) | Extract the archive into a dedicated folder (e.g. `%LOCALAPPDATA%\Programs\L4 Code\`) and run `L4 Code.exe` |
 
 ### macOS and Linux
 
-**The v0.2.5 source build has not been tested on macOS or Linux.**
+**The v0.2.6 source build has not been tested on macOS or Linux.**
 
 To build on the target host, install Git, PowerShell 7.2+, Node.js 26.14.0, pnpm 12.26.0, Rust with Cargo and native build tools. See the [desktop workflow](.github/workflows/desktop.yml) for Linux dependencies. Run the following in a fresh directory. [Build.ps1](Build.ps1) downloads the pinned upstream source, applies the L4 Code files and writes packages and SHA-256 files to `out/`.
 
 ```sh
-git clone --branch v0.2.5 --depth 1 https://github.com/linping404/l4code.git
+git clone --branch v0.2.6 --depth 1 https://github.com/linping404/l4code.git
 cd l4code
 pwsh -File ./Build.ps1
 ```

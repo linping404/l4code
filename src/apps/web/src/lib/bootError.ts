@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { DIY_DOWNLOAD_URL, DIY_REPOSITORY, DIY_VERSION } from "@t3tools/shared/diyBranding";
 
 const FALLBACK_TRIAGE_COMMAND = "npx t3 triage";

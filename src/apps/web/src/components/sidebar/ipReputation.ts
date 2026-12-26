@@ -1,12 +1,12 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
   providerIpTarget,
-  type EnvironmentId,
-  type ProviderInstanceId,
   type ProviderIpTarget,
   type ServerProvider,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/server";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useLayoutEffect } from "react";
 
 export interface IpCheckTarget {

@@ -1,14 +1,16 @@
 import {
   IsoDateTime,
+  ProviderThreadId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "@t3tools/contracts/baseSchemas";
+import {
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2ThreadProjection,
-  ProviderInstanceId,
-  ProviderThreadId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Schema from "effect/Schema";
 import { isActiveRun } from "./CommandPolicy.ts";
 

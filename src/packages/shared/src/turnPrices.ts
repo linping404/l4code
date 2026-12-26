@@ -1,4 +1,4 @@
-import type { UsageModelPriceOverride } from "@t3tools/contracts";
+import type { UsageModelPriceOverride } from "@t3tools/contracts/settings";
 
 // 2026-12-15 按 T3 用量页读取的 LiteLLM 价格表核对。仅供离线和旧记录使用。
 function basePrice(

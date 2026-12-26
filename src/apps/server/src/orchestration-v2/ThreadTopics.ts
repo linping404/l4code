@@ -1,9 +1,6 @@
-import {
-  RunId,
-  type ThreadId,
-  type TextGenerationFailureReason,
-  ThreadTopicDirectory,
-} from "@t3tools/contracts";
+import { RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type TextGenerationFailureReason } from "@t3tools/contracts/git";
+import { ThreadTopicDirectory } from "@t3tools/contracts/orchestrationV2";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";

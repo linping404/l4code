@@ -1,10 +1,8 @@
 import { selectableProviderOptionChoices } from "@t3tools/client-runtime/model-traits";
-import {
-  ANTIGRAVITY_DEFAULT_MODEL,
-  type EnvironmentId,
-  type ServerProvider,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ServerProvider } from "@t3tools/contracts/server";
+import { type UnifiedSettings } from "@t3tools/contracts/settings";
 import { T, useGT } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { randomUUID } from "../../lib/utils";

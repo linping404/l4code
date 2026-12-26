@@ -4,7 +4,7 @@ import type {
   ProviderIpHost,
   ProviderIpReputation,
   ProviderIpTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import * as Clock from "effect/Clock";
 import * as Schema from "effect/Schema";
 

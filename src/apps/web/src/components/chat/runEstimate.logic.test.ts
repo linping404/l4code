@@ -1,10 +1,9 @@
+import { MessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  MessageId,
-  ProviderInstanceId,
-  RunId,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";

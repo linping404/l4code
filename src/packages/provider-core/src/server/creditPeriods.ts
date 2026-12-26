@@ -1,4 +1,5 @@
-import type { ServerProvider, ServerProviderUsageLimits } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerProviderUsageLimits } from "@t3tools/contracts/providerUsageLimits";
 import { CREDIT_RATE_MAX_AGE_MS, usingPlanCredits } from "@t3tools/shared/usageLimits";
 import {
   CREDIT_HISTORY_MS,

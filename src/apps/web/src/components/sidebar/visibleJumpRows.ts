@@ -1,4 +1,4 @@
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
 import { type RefObject, useLayoutEffect, useState } from "react";
 
 const viewport = '[data-slot="scroll-area-viewport"]';

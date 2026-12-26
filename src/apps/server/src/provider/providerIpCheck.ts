@@ -1,4 +1,4 @@
-import type { ProviderIpTarget } from "@t3tools/contracts";
+import type { ProviderIpTarget } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import type * as Undici from "undici";
 import { loadUndici, makeHttp1Dispatcher } from "../outboundHttp.ts";

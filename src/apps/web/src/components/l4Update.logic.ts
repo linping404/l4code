@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import { type DesktopBridge, EnvironmentId, type L4UpdateState } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { type DesktopBridge, type L4UpdateState } from "@t3tools/contracts/ipc";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useRef, useState } from "react";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { useEnvironments } from "~/state/environments";

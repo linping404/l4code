@@ -1,13 +1,13 @@
 import type {
   EnvironmentCloudLinkStateResult,
   EnvironmentConnectWifiState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import type {
   RelayManagedEndpoint,
   RelayManagedEndpointProviderKind,
 } from "@t3tools/contracts/relay";
 import { parseUrl } from "@t3tools/shared/url";
-import { msg } from "gt-react";
+import { msg } from "gt-i18n";
 
 export function wifiBlockMessage(
   status: Exclude<EnvironmentConnectWifiState["status"], "connected">,

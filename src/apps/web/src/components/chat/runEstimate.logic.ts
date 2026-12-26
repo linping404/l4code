@@ -1,5 +1,8 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
-import type { OrchestrationV2ProjectedTurnItem, OrchestrationV2Run } from "@t3tools/contracts";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
 import { isToolActivity } from "./runActivity";
 import { effortOf } from "./runInsights.logic";
 import { policy, progressScores, startScores } from "./runEstimate.model";

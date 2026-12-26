@@ -1,10 +1,8 @@
-import {
-  ModelSelection,
-  ProviderInstanceId,
-  type OrchestrationV2RpcSchemas,
-  type TextGenerationFailureReason,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type OrchestrationV2RpcSchemas } from "@t3tools/contracts/orchestrationV2";
+import { type TextGenerationFailureReason } from "@t3tools/contracts/git";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { IS_L4_PUBLIC_BUILD } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { splitPromptIntoComposerSegments } from "@t3tools/client-runtime/composer-editor/mentions";

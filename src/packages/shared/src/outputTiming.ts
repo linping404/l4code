@@ -1,4 +1,4 @@
-import type { TurnTokenUsage } from "@t3tools/contracts";
+import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
 
 export type OutputTiming = NonNullable<TurnTokenUsage["outputTiming"]>;
 

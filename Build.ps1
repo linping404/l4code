@@ -11,8 +11,8 @@ $arch = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToStri
 $platform = if ($IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { 'linux' }
 if ("$platform-$arch" -notin 'windows-x64','macos-arm64','macos-x64','linux-x64') { throw "Unsupported host: $platform-$arch" }
 if ($AlsoBuildMacArm64 -and "$platform-$arch" -ne 'macos-x64') { throw '-AlsoBuildMacArm64 requires an Intel Mac.' }
-$tag = 'v0.1.17'
-$commit = '7d83e0cad934e53da313b1e4e410695d9706669d'
+$tag = 'v0.1.18'
+$commit = '54edf6af83e72fefa86c2977afdd762b9075101c'
 $work = [IO.Path]::GetFullPath($WorkDirectory, $PWD.Path)
 $source = Join-Path $work 'source'
 $artifacts = Join-Path $work 'artifacts'

@@ -1,9 +1,8 @@
 import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2Run,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 type PreviewRun = Pick<OrchestrationV2Run, "id" | "status" | "completedAt">;
 

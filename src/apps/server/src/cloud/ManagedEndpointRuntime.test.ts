@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import type { DesktopHostTelemetrySnapshot } from "@t3tools/contracts";
+import type { DesktopHostTelemetrySnapshot } from "@t3tools/contracts/resourceTelemetry";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Context from "effect/Context";
@@ -24,14 +24,16 @@ import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { HttpClient, HttpClientResponse } from "effect/http";
-import type { RelayManagedEndpointRuntimeConfig } from "@t3tools/contracts/relay";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as RelayClient from "@t3tools/shared/relayClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
+import { makeManagedTunnelRecovery } from "./managedTunnelStartup.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as DesktopTelemetryReceiver from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 import * as RelayClientLedger from "./RelayClientLedger.ts";
@@ -93,6 +95,12 @@ const emptySecretStoreLayer = ServerSecretStore.layer.pipe(
   Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   Layer.orDie,
 );
+
+const persistentSecrets = Effect.gen(function* () {
+  const context = yield* Layer.build(emptySecretStoreLayer);
+  const stored = Context.get(context, ServerSecretStore.ServerSecretStore);
+  return { stored, secrets: Layer.succeed(ServerSecretStore.ServerSecretStore, stored) };
+});
 
 const runtimeDependencies = <E = never>(
   spawner: ReturnType<typeof ChildProcessSpawner.make>,
@@ -313,7 +321,10 @@ describe("CloudManagedEndpointRuntime", () => {
 
       // An unregistration is not a registration, so the registration timeout still recovers.
       yield* TestClock.adjust(Duration.minutes(3));
-      expect(Option.getOrNull(yield* Stream.runHead(runtime.recoveryRequests))).toEqual(config);
+      expect(Option.getOrNull(yield* Stream.runHead(runtime.recoveryRequests))).toMatchObject({
+        config,
+        tunnelRejected: false,
+      });
 
       yield* Queue.offer(
         output,
@@ -537,17 +548,16 @@ describe("CloudManagedEndpointRuntime", () => {
       const release = yield* Deferred.make<void>();
       const runtime = yield* buildCloudManagedEndpointRuntime(
         fixture.spawner,
-        Layer.mock(RelayClient.RelayClient)({
-          resolve: Deferred.succeed(resolving, undefined).pipe(
-            Effect.andThen(Deferred.await(release)),
-            Effect.as({
-              status: "available",
-              executablePath: "cloudflared",
-              source: "path",
-              version: RelayClient.CLOUDFLARED_VERSION,
-            } as const),
-          ),
-        }),
+        Layer.effect(
+          RelayClient.RelayClient,
+          Effect.map(RelayClient.RelayClient, (client) => ({
+            ...client,
+            resolve: Deferred.succeed(resolving, undefined).pipe(
+              Effect.andThen(Deferred.await(release)),
+              Effect.andThen(client.resolve),
+            ),
+          })),
+        ).pipe(Layer.provide(layerRelayClientAvailable)),
         unusedHttpClient,
         emptySecretStoreLayer,
         {},
@@ -560,7 +570,7 @@ describe("CloudManagedEndpointRuntime", () => {
       yield* Deferred.await(resolving);
       yield* power.send(true, 0);
       yield* Deferred.succeed(release, undefined);
-      yield* TestClock.adjust(Duration.millis(1));
+      yield* Deferred.await(fixture.exits[0]!);
       expect(fixture.spawned).toHaveLength(1);
       expect(fixture.killed).toEqual([800]);
       expect((yield* runtime.wifi!.read).status).toBe("unknown");
@@ -658,12 +668,7 @@ describe("CloudManagedEndpointRuntime", () => {
     () =>
       Effect.gen(function* () {
         const fixture = yield* makeTransportSpawner();
-        const stored = new Map<string, Uint8Array>();
-        const secrets = Layer.mock(ServerSecretStore.ServerSecretStore)({
-          get: (key) => Effect.succeed(Option.fromNullishOr(stored.get(key))),
-          set: (key, value) => Effect.sync(() => void stored.set(key, value)),
-          remove: (key) => Effect.sync(() => void stored.delete(key)),
-        });
+        const { stored, secrets } = yield* persistentSecrets;
         const start = () =>
           buildCloudManagedEndpointRuntime(
             fixture.spawner,
@@ -676,7 +681,7 @@ describe("CloudManagedEndpointRuntime", () => {
         const first = yield* start();
         expect(yield* first.wifi!.read).toMatchObject({ enabled: false, connectorRunning: false });
         expect(fixture.spawned).toHaveLength(0);
-        stored.set(CLOUD_ENDPOINT_RUNTIME_CONFIG, new Uint8Array([1]));
+        yield* stored.set(CLOUD_ENDPOINT_RUNTIME_CONFIG, new Uint8Array([1]));
         const runtime = yield* start();
         const wifi = runtime.wifi!;
         expect((yield* wifi.read).enabled).toBe(false);
@@ -684,7 +689,7 @@ describe("CloudManagedEndpointRuntime", () => {
         expect(yield* Queue.take(fixture.started)).toBe(0);
         expect(fixture.spawned[0]!.command).toMatch(/(?:^|[\\/])cloudflared(?:\.exe)?$/u);
         expect((yield* wifi.update({ enabled: true })).connectorRunning).toBe(false);
-        stored.delete(CLOUD_ENDPOINT_RUNTIME_CONFIG);
+        yield* stored.remove(CLOUD_ENDPOINT_RUNTIME_CONFIG);
         const restarted = yield* start();
         expect(fixture.killed).toContain(800);
         expect(yield* Queue.take(fixture.started)).toBe(1);
@@ -701,8 +706,8 @@ describe("CloudManagedEndpointRuntime", () => {
         yield* runtime.applyConfig(null);
         expect(fixture.killed).toContain(802);
         expect((yield* restarted.applyConfig(tunnelConfig)).status).toBe("waiting-for-wifi");
-        stored.delete("connect-wifi-rule");
-        stored.set(CLOUD_ENDPOINT_RUNTIME_CONFIG, new Uint8Array([1]));
+        yield* stored.remove("connect-wifi-rule");
+        yield* stored.set(CLOUD_ENDPOINT_RUNTIME_CONFIG, new Uint8Array([1]));
         expect((yield* (yield* start()).applyConfig(tunnelConfig)).status).toBe("waiting-for-wifi");
       }),
   );
@@ -710,14 +715,9 @@ describe("CloudManagedEndpointRuntime", () => {
   it.effect("keeps legacy Wi-Fi restrictions paused until resumed and blocks revoked tunnels", () =>
     Effect.gen(function* () {
       const fixture = yield* makeTransportSpawner();
-      const stored = new Map<string, Uint8Array>();
-      const secrets = Layer.mock(ServerSecretStore.ServerSecretStore)({
-        get: (key) => Effect.succeed(Option.fromNullishOr(stored.get(key))),
-        set: (key, value) => Effect.sync(() => void stored.set(key, value)),
-        remove: (key) => Effect.sync(() => void stored.delete(key)),
-      });
+      const { stored, secrets } = yield* persistentSecrets;
       const start = () => windowsRuntime(fixture.spawner, secrets);
-      stored.set(
+      yield* stored.set(
         "connect-wifi-rule",
         new TextEncoder().encode(JSON.stringify({ ssid: "Test", paused: false })),
       );
@@ -732,18 +732,18 @@ describe("CloudManagedEndpointRuntime", () => {
       });
       expect((yield* restarted.applyConfig(tunnelConfig)).status).toBe("waiting-for-wifi");
       expect(fixture.spawned).toHaveLength(0);
-      stored.set(CLOUD_LINK_REVOKED, new TextEncoder().encode("true"));
+      yield* stored.set(CLOUD_LINK_REVOKED, new TextEncoder().encode("true"));
       yield* restarted.wifi!.update({ paused: false });
       expect(fixture.spawned).toHaveLength(0);
       yield* restarted.wifi!.update({ enabled: true });
-      expect(stored.has("connect-wifi-rule")).toBe(true);
+      expect(Option.isSome(yield* stored.get("connect-wifi-rule"))).toBe(true);
       expect(yield* Queue.take(fixture.started)).toBe(0);
       yield* fixture.emit(0, "connected\r\n");
       yield* TestClock.adjust(Duration.millis(1));
       expect((yield* restarted.wifi!.read).connectorRunning).toBe(false);
       expect(fixture.spawned).toHaveLength(1);
       yield* restarted.applyConfig(null);
-      expect(stored.has(CLOUD_LINK_REVOKED)).toBe(true);
+      expect(Option.isSome(yield* stored.get(CLOUD_LINK_REVOKED))).toBe(true);
       expect((yield* (yield* start()).applyConfig(tunnelConfig)).status).toBe("waiting-for-wifi");
     }),
   );
@@ -751,12 +751,8 @@ describe("CloudManagedEndpointRuntime", () => {
   it.effect("fails closed on corrupt Wi-Fi rules and leaves non-Windows hosts unchanged", () =>
     Effect.gen(function* () {
       const fixture = yield* makeTransportSpawner();
-      const malformed = Layer.mock(ServerSecretStore.ServerSecretStore)({
-        get: (key) =>
-          key === "connect-wifi-rule"
-            ? Effect.succeedSome(new TextEncoder().encode("damaged"))
-            : Effect.succeedNone,
-      });
+      const { stored, secrets: malformed } = yield* persistentSecrets;
+      yield* stored.set("connect-wifi-rule", new TextEncoder().encode("damaged"));
       const windows = yield* windowsRuntime(fixture.spawner, malformed);
       expect((yield* windows.wifi!.read).status).toBe("unavailable");
       expect((yield* windows.applyConfig(tunnelConfig)).status).toBe("waiting-for-wifi");
@@ -924,9 +920,10 @@ describe("CloudManagedEndpointRuntime", () => {
       expect(yield* Queue.take(fixture.started)).toBe(0);
       yield* fixture.emit(0, quicDialWarning.repeat(30));
       if (failure === "spawn") {
-        expect(Option.getOrNull(yield* Stream.runHead(runtime.recoveryRequests))).toEqual(
-          tunnelConfig,
-        );
+        expect(Option.getOrNull(yield* Stream.runHead(runtime.recoveryRequests))).toMatchObject({
+          config: tunnelConfig,
+          tunnelRejected: false,
+        });
         yield* runtime.applyConfig(tunnelConfig);
       } else {
         expect(yield* Queue.take(fixture.started)).toBe(1);
@@ -1166,13 +1163,75 @@ describe("CloudManagedEndpointRuntime", () => {
     }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
   );
 
+  const rejectedLine =
+    '2026-09-15T06:30:43Z ERR Register tunnel error from server side error="Failed to get tunnel" connIndex=0 event=0 ip=198.41.200.23\n';
+
+  it.effect("wakes a backed-off recovery and preserves rejection across queued exits", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeTransportSpawner();
+      const runtime = yield* buildCloudManagedEndpointRuntime(fixture.spawner);
+      yield* runtime.applyConfig(tunnelConfig);
+      yield* fixture.observe(runtime, 0);
+      let calls = 0;
+      const recover = yield* makeManagedTunnelRecovery({
+        recover: () =>
+          Effect.sync(() => {
+            calls += 1;
+            return true;
+          }),
+        isRetryable: () => false,
+      });
+      yield* recover(tunnelConfig);
+      for (const minutes of [4, 8, 16, 30]) {
+        const attempt = yield* recover(tunnelConfig).pipe(Effect.forkChild);
+        yield* TestClock.adjust(Duration.minutes(minutes - 1));
+        expect(attempt.pollUnsafe()).toBeUndefined();
+        yield* TestClock.adjust(Duration.minutes(1));
+        yield* Fiber.join(attempt);
+      }
+      const resume = yield* Deferred.make<void>();
+      const superseded = yield* Deferred.make<void>();
+      yield* runtime.recoveryRequests.pipe(
+        Stream.runForEach((request) =>
+          Effect.gen(function* () {
+            if (!(yield* recover(request.config, request))) {
+              yield* Deferred.succeed(superseded, undefined);
+              yield* Deferred.await(resume);
+            }
+          }),
+        ),
+        Effect.forkChild,
+      );
+      yield* runtime.requestRecovery(tunnelConfig);
+      yield* TestClock.adjust(Duration.minutes(1));
+      expect(calls).toBe(5);
+      yield* fixture.observe(runtime, 0, rejectedLine.repeat(4));
+      yield* Deferred.await(superseded);
+      // A normal request replaces the rejection before the serial consumer resumes.
+      yield* runtime.requestRecovery({ ...tunnelConfig });
+      yield* Deferred.succeed(resume, undefined);
+      yield* TestClock.adjust(Duration.seconds(59));
+      expect(calls).toBe(5);
+      yield* TestClock.adjust(Duration.seconds(1));
+      expect(calls).toBe(6);
+      // Still rejected after that recovery: the relay must see backoff, not a call every two minutes.
+      yield* fixture.observe(runtime, 0, rejectedLine.repeat(4));
+      yield* TestClock.adjust(Duration.seconds(239));
+      expect(calls).toBe(6);
+      yield* TestClock.adjust(Duration.seconds(1));
+      expect(calls).toBe(7);
+    }),
+  );
+
   it.effect("recovers a rejected tunnel without waiting for the connector to exit", () =>
     Effect.gen(function* () {
       const output = yield* Queue.unbounded<Uint8Array>();
       const firstBatchObserved = yield* Deferred.make<void>();
       const secondBatchObserved = yield* Deferred.make<void>();
-      const recoveryRequested = yield* Deferred.make<RelayManagedEndpointRuntimeConfig>();
-      const recoveryRetried = yield* Deferred.make<RelayManagedEndpointRuntimeConfig>();
+      const recoveryRequested =
+        yield* Deferred.make<ManagedEndpointRuntime.CloudManagedEndpointRecoveryRequest>();
+      const recoveryRetried =
+        yield* Deferred.make<ManagedEndpointRuntime.CloudManagedEndpointRecoveryRequest>();
       let recoveryRequestCount = 0;
       const spawned: Array<number> = [];
       const encoder = new TextEncoder();
@@ -1203,9 +1262,6 @@ describe("CloudManagedEndpointRuntime", () => {
         connectorToken: "token",
         tunnelId: "deleted-tunnel",
       };
-      const rejectedLine =
-        '2026-09-15T06:30:43Z ERR Register tunnel error from server side error="Failed to get tunnel" connIndex=0 event=0 ip=198.41.200.23\n';
-
       yield* runtime.recoveryRequests.pipe(
         Stream.runForEach((requested) => {
           recoveryRequestCount += 1;
@@ -1236,11 +1292,17 @@ describe("CloudManagedEndpointRuntime", () => {
 
       yield* Queue.offer(output, encoder.encode(rejectedLine));
 
-      expect(yield* Deferred.await(recoveryRequested)).toEqual(config);
+      expect(yield* Deferred.await(recoveryRequested)).toMatchObject({
+        config,
+        tunnelRejected: true,
+      });
 
       yield* Queue.offer(output, encoder.encode(rejectedLine.repeat(4)));
 
-      expect(yield* Deferred.await(recoveryRetried)).toEqual(config);
+      expect(yield* Deferred.await(recoveryRetried)).toMatchObject({
+        config,
+        tunnelRejected: true,
+      });
       expect(spawned).toEqual([600]);
     }),
   );
@@ -1268,7 +1330,13 @@ describe("CloudManagedEndpointRuntime", () => {
           return handle;
         }),
       );
-      const runtime = yield* buildCloudManagedEndpointRuntime(spawner);
+      const runtime = yield* buildCloudManagedEndpointRuntime(
+        spawner,
+        layerRelayClientAvailable,
+        unusedHttpClient,
+        emptySecretStoreLayer,
+        { GODEBUG: "tlskyber=0" },
+      );
 
       yield* runtime.applyConfig({
         providerKind: "cloudflare_tunnel",
@@ -1326,6 +1394,8 @@ describe("CloudManagedEndpointRuntime", () => {
         "token-1",
         "token-2",
       ]);
+      // regression: #28453 a GODEBUG setting Go has removed stops cloudflared at startup
+      expect(spawned.map((command) => command.options.env?.GODEBUG)).toEqual(["", ""]);
       expect(spawned.map((command) => command.options.stdout)).toEqual(["pipe", "pipe"]);
       expect(spawned.map((command) => command.options.stderr)).toEqual(["pipe", "pipe"]);
       expect(spawned.map((command) => command.options.detached)).toEqual([false, false]);
@@ -1488,6 +1558,7 @@ describe("CloudManagedEndpointRuntime", () => {
         const releaseInstall = yield* Deferred.make<void>();
         const pruned = yield* Deferred.make<void>();
         const spawned = yield* Queue.unbounded<string>();
+        const olderOutput = yield* Queue.unbounded<Uint8Array>();
         const olderStopped = yield* Deferred.make<void>();
         const output = yield* Queue.unbounded<Uint8Array>();
         const spawner = ChildProcessSpawner.make((command) =>
@@ -1501,9 +1572,9 @@ describe("CloudManagedEndpointRuntime", () => {
                   Deferred.doneUnsafe(olderStopped, Effect.void);
                 }
               },
-              ...(executable === pinnedClient.executablePath
-                ? { output: Stream.fromQueue(output) }
-                : {}),
+              output: Stream.fromQueue(
+                executable === pinnedClient.executablePath ? output : olderOutput,
+              ),
             });
             yield* Effect.addFinalizer(() => handle.kill().pipe(Effect.ignore));
             return handle;
@@ -1540,6 +1611,19 @@ describe("CloudManagedEndpointRuntime", () => {
         yield* Deferred.succeed(releaseInstall, undefined);
         expect(yield* Queue.take(spawned)).toBe(pinnedClient.executablePath);
         expect(Option.isNone(yield* Deferred.poll(olderStopped))).toBe(true);
+
+        // The detached process still reports output while the replacement registers.
+        const stale = yield* Stream.runHead(runtime.recoveryRequests).pipe(Effect.forkChild);
+        yield* Queue.offer(
+          olderOutput,
+          new TextEncoder().encode(
+            rejectedLine.repeat(4) +
+              "2026-10-08T00:00:00Z INF Registered tunnel connection connIndex=0\n",
+          ),
+        );
+        yield* Stream.runHead(runtime.tunnelConnected);
+        yield* TestClock.adjust(Duration.zero);
+        expect(stale.pollUnsafe()).toBeUndefined();
 
         yield* Queue.offer(
           output,
@@ -1603,7 +1687,7 @@ describe("CloudManagedEndpointRuntime", () => {
     }),
   );
 
-  it.effect("keeps the older connector when the updated relay client fails to start", () =>
+  it.effect.each(["spawn failure", "early exit"])("keeps the tunnel on relay %s", (failure) =>
     Effect.gen(function* () {
       const olderClient = {
         status: "available",
@@ -1619,6 +1703,8 @@ describe("CloudManagedEndpointRuntime", () => {
       } as const;
       let installed = false;
       let olderKilled = false;
+      let nextPid = 7;
+      const failed = yield* Deferred.make<ChildProcessSpawner.ExitCode>();
       const releaseInstall = yield* Deferred.make<void>();
       const pinnedAttempted = yield* Deferred.make<void>();
       const spawner = ChildProcessSpawner.make((command) =>
@@ -1626,6 +1712,13 @@ describe("CloudManagedEndpointRuntime", () => {
           const executable = ChildProcess.isStandardCommand(command) ? command.command : "";
           if (executable === pinnedClient.executablePath) {
             yield* Deferred.succeed(pinnedAttempted, undefined);
+            if (failure === "early exit") {
+              return makeHandle({
+                pid: nextPid++,
+                onKill: () => {},
+                exitCode: Deferred.await(failed),
+              });
+            }
             return yield* PlatformError.systemError({
               _tag: "PermissionDenied",
               module: "ChildProcess",
@@ -1634,6 +1727,9 @@ describe("CloudManagedEndpointRuntime", () => {
           }
           const handle = makeHandle({
             pid: 6,
+            output: Stream.make(
+              new TextEncoder().encode("INF Registered tunnel connection connIndex=0\n"),
+            ),
             onKill: () => {
               olderKilled = true;
             },
@@ -1665,10 +1761,14 @@ describe("CloudManagedEndpointRuntime", () => {
       const config = { providerKind: "cloudflare_tunnel", connectorToken: "token" } as const;
       expect(yield* runtime.applyConfig(config)).toMatchObject({ status: "running", pid: 6 });
 
+      yield* Stream.runHead(runtime.tunnelConnected);
       yield* Deferred.succeed(releaseInstall, undefined);
       yield* Deferred.await(pinnedAttempted);
-      expect(yield* runtime.applyConfig(config)).toMatchObject({ status: "running", pid: 6 });
+      yield* TestClock.adjust(Duration.zero);
+      yield* Deferred.succeed(failed, ChildProcessSpawner.ExitCode(1));
+      yield* TestClock.adjust(Duration.zero);
       expect(olderKilled).toBe(false);
+      expect(yield* runtime.applyConfig(config)).toMatchObject({ status: "running", pid: 6 });
     }),
   );
 });

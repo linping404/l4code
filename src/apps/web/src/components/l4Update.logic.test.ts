@@ -1,4 +1,4 @@
-import type { L4UpdateState } from "@t3tools/contracts";
+import type { L4UpdateState } from "@t3tools/contracts/ipc";
 import { describe, expect, it } from "vite-plus/test";
 import { isL4ReleaseDismissed, shouldShowL4UpdateNotice } from "./l4Update.logic";
 

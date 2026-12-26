@@ -3,7 +3,7 @@ import { DEFAULT_THREAD_TOPIC_INSTRUCTIONS } from "@t3tools/shared/threadTopics"
 import { useGT } from "gt-react";
 import { useRef } from "react";
 import { getTextGenerationModelOptionsByInstance, selectsPlanAgent } from "../../modelSelection";
-import type { ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { useTextGenerationTargets } from "../../textGenerators";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
@@ -38,7 +38,11 @@ export function ThreadTopicSettings({
   const environmentId = environment?.environmentId ?? null;
   const model = settings.threadTopicModelSelection ?? inherited;
   const entry = choices.entries.find((e) => e.instanceId === model.instanceId);
-  const disabled = useScopedModelDisabledReason(settings, choices.entries, true);
+  const disabled = useScopedModelDisabledReason(
+    "threadTopicModelSelection",
+    settings,
+    choices.entries,
+  );
   const mixed = useScopedSettingsMixed(["threadTopicModelSelection"]);
   const mixedInstructions = useScopedSettingsMixed(["threadTopicInstructions"]);
   const edited = useRef(false);

@@ -1,9 +1,9 @@
 import { htmlRenderMarker } from "@t3tools/shared/htmlRender";
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { markdownHtmlComments } from "../../markdown/wordsHast";
 import type { ChatMessage } from "../../types";
 import type { MessagesTimelineRow } from "./MessagesTimeline.logic";
-import { REFERENCE_DEFINITION_PATTERN } from "./markdownStreamBlocks";
+import { REFERENCE_DEFINITION_PATTERN } from "@t3tools/shared/markdownStreamBlocks";
 
 type VisualRow = Extract<MessagesTimelineRow, { kind: "html-render" }>;
 type Marker = { start: number; end: number; value: string };

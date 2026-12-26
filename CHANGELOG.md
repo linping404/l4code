@@ -1,3 +1,21 @@
+# v0.2.6
+
+## L4 Code 0.2.6 · 基于 T3 Code 0.1.18
+
+- **切换最近会话**　按 Ctrl+Tab 切到下一条，Ctrl+Shift+Tab 切到上一条。两个快捷键只在「最近会话」内循环。
+- **关闭窗口后继续运行**　Windows 默认启用托盘驻留。要完全退出，请从托盘菜单退出。可在「设置 → 实验室」关闭驻留。
+- **通知与隐私**　「仅在需要时通知」可按需开启，默认保留原有通知方式。分级遥测默认关闭。
+
+Windows x64 用户可在「设置 → 关于」检查更新。请先结束任务、退出应用并备份 `%LOCALAPPDATA%\L4 Code`。首次启动会升级本地数据库，请等待完成。macOS 和 Linux 请[从源码构建](https://github.com/linping404/l4code/blob/v0.2.6/README.md#macos-和-linux)，本次未在这两个平台实测。
+
+## L4 Code 0.2.6 · Based on T3 Code 0.1.18
+
+- **Cycle through Recent Threads** with Ctrl+Tab for the next thread and Ctrl+Shift+Tab for the previous one. Both shortcuts stay within this list.
+- **Keep working in the background** when you close the window on Windows. Quit from the system tray menu or disable this default behavior in Settings → Labs.
+- **Notifications and privacy**　You can opt to receive notifications only when needed. Existing notification behavior remains the default. Tiered telemetry is off by default.
+
+Windows x64 users can check for updates in Settings → About. Finish active tasks, quit the app and back up `%LOCALAPPDATA%\L4 Code` before upgrading. Allow time for the database upgrade on first launch. For macOS and Linux, [build from source](https://github.com/linping404/l4code/blob/v0.2.6/README.en.md#macos-and-linux). Neither platform was tested for this release.
+
 # v0.2.5
 
 ## L4 Code 0.2.5 · 基于 T3 Code 0.1.17

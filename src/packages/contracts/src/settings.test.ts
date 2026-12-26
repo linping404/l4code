@@ -39,6 +39,21 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+describe("L4 Code upgrade defaults", () => {
+  it("keeps existing choices and defaults to tray, completion alerts and no data collection or deletion", () => {
+    expect(decodeClientSettings({})).toMatchObject({
+      keepRunningInTray: true,
+      notificationsOnlyWhenNeeded: false,
+      telemetryTier: "off",
+    });
+    expect(decodeClientSettings({ keepRunningInTray: false }).keepRunningInTray).toBe(false);
+    expect(decodeServerSettings({})).toMatchObject({
+      deleteOldToolCalls: false,
+      telemetryTier: "off",
+    });
+  });
+});
+
 describe("storage cleanup settings", () => {
   it("keeps cleanup disabled for existing installations", () => {
     expect(decodeServerSettings({}).worktreeCleanup).toBeNull();

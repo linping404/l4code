@@ -3,13 +3,13 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   resolveThreadConnectionStatus,
   type EnvironmentThreadShell,
-  type ThreadStructure,
 } from "@t3tools/client-runtime/state/shell";
-import type { RunId, ScopedThreadRef } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { TimerIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useTimelineVisibleTurnItems } from "../../state/entities";
+import { useQuietThreadProjection, useTimelineVisibleTurnItems } from "../../state/entities";
 import {
   advancePrediction,
   minute,
@@ -24,18 +24,17 @@ const predictions = new Map<string, { expires: number; prediction: Prediction }>
 
 export function ComposerRunEstimate({
   shell,
-  thread,
   threadRef,
   id,
 }: {
   readonly shell: EnvironmentThreadShell;
-  readonly thread: ThreadStructure;
   readonly threadRef: ScopedThreadRef;
   readonly id: RunId;
 }) {
   const gt = useGT();
   const [display, setDisplay] = useState<"pending" | "visible" | "done">("pending");
-  const run = thread.runs.findLast((candidate) => candidate.id === id);
+  const thread = useQuietThreadProjection(threadRef)?.projection;
+  const run = thread?.runs.findLast((candidate) => candidate.id === id);
   const active =
     run &&
     run.status === "running" &&
@@ -52,7 +51,7 @@ export function ComposerRunEstimate({
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 按已提交的事件快照和服务端时钟推进判断，切换会话时撤销计时。
   useEffect(() => {
-    if (!active || !run || display === "done") return;
+    if (!active || !run || !thread || display === "done") return;
     const start = run.requestedAt.epochMilliseconds;
     const now = Date.now();
     for (const [other, entry] of predictions) {

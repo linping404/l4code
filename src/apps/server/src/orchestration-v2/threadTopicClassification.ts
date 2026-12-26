@@ -1,9 +1,9 @@
 import type {
   OrchestrationV2Run,
   OrchestrationV2TurnItem,
-  RunId,
   ThreadTopicDirectory,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { cleanTopicText, DEFAULT_THREAD_TOPIC_INSTRUCTIONS } from "@t3tools/shared/threadTopics";
 import type { ThreadTopicsOutput } from "@t3tools/provider-core/server/textGenerationOperations";
 

@@ -4,7 +4,8 @@ import { resolveComposerDispatchMode } from "@t3tools/client-runtime/state/compo
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { threadCanSteer } from "@t3tools/client-runtime/state/thread-workflows";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { T, useGT } from "gt-react";
 import { ArrowUpIcon, ArrowUpRightIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";

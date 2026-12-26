@@ -1,4 +1,5 @@
-import { type EnvironmentId, type ModelSelection } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, LayersIcon, Settings2Icon } from "lucide-react";

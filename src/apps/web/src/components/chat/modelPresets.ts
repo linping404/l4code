@@ -2,14 +2,10 @@ import {
   isReasoningControl,
   selectableProviderOptionChoices,
 } from "@t3tools/client-runtime/model-traits";
-import {
-  DEFAULT_MODEL,
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderOptionSelection,
-} from "@t3tools/contracts";
+import { DEFAULT_MODEL, ProviderOptionSelection } from "@t3tools/contracts/model";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   createModelSelection,
   getProviderOptionCurrentValue,

@@ -1,10 +1,8 @@
 import { sumOutputTimings, type OutputTiming } from "@t3tools/shared/outputTiming";
-import type {
-  ModelSelection,
-  OrchestrationV2ProviderTurn,
-  RunId,
-  ServerSettings,
-} from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2ProviderTurn } from "@t3tools/contracts/orchestrationV2";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import type { ThreadStructure, ThreadStructureTurnItem } from "@t3tools/client-runtime/state/shell";
 import { antigravityRateModel } from "@t3tools/shared/antigravityRateModel";
 import { basePrices, fallbackFastMultiplier } from "@t3tools/shared/turnPrices";

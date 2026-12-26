@@ -3,7 +3,7 @@ import type {
   DesktopAppStageLabel,
   DesktopRuntimeArch,
   DesktopRuntimeInfo,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import * as Config from "effect/Config";
 import { DIY_APP_ID, DIY_APP_NAME } from "@t3tools/shared/diyBranding";
 import * as Context from "effect/Context";

@@ -1,8 +1,5 @@
-import {
-  type ProviderInstanceId,
-  ProviderDriverKind,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { type ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   CREDIT_HISTORY_MS,
   legacyCreditPeriods,

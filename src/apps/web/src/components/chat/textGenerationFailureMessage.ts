@@ -1,4 +1,4 @@
-import type { TextGenerationFailureReason } from "@t3tools/contracts";
+import type { TextGenerationFailureReason } from "@t3tools/contracts/git";
 import { msg } from "gt-react";
 import type { MessageResolver } from "../../i18n/messages";
 

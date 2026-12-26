@@ -1,10 +1,13 @@
-import type { EnvironmentConnectWifiChange, EnvironmentConnectWifiState } from "@t3tools/contracts";
+import type {
+  EnvironmentConnectWifiChange,
+  EnvironmentConnectWifiState,
+} from "@t3tools/contracts/environmentHttp";
 import { useState } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
-import { wifiBlockMessage } from "../../cloud/t3ConnectState";
+import { wifiBlockMessage } from "@t3tools/client-runtime/t3-connect-state";
 import { updateWifi } from "../../cloud/linkEnvironmentAtoms";
-import type { CloudLinkTarget } from "../../cloud/linkEnvironment";
+import type { CloudLinkTarget } from "@t3tools/client-runtime/cloud-link";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
