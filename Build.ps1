@@ -3,14 +3,16 @@
 param(
     [string]$Upstream = 'https://github.com/pingdotgg/t3code.git',
     [string]$WorkDirectory = (Join-Path $PSScriptRoot '.build'),
-    [switch]$AlsoBuildMacArm64
+    [switch]$AlsoBuildMacArm64,
+    [switch]$MacArm64Only
 )
 
 $ErrorActionPreference = 'Stop'
 $arch = [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant()
 $platform = if ($IsWindows) { 'windows' } elseif ($IsMacOS) { 'macos' } else { 'linux' }
 if ("$platform-$arch" -notin 'windows-x64','macos-arm64','macos-x64','linux-x64') { throw "Unsupported host: $platform-$arch" }
-if ($AlsoBuildMacArm64 -and "$platform-$arch" -ne 'macos-x64') { throw '-AlsoBuildMacArm64 requires an Intel Mac.' }
+if ($AlsoBuildMacArm64 -and $MacArm64Only) { throw 'Choose only one Mac build mode.' }
+if (($AlsoBuildMacArm64 -or $MacArm64Only) -and "$platform-$arch" -ne 'macos-x64') { throw 'Mac cross builds require an Intel Mac.' }
 $tag = 'v0.1.18'
 $commit = '54edf6af83e72fefa86c2977afdd762b9075101c'
 $work = [IO.Path]::GetFullPath($WorkDirectory, $PWD.Path)
@@ -102,7 +104,7 @@ try {
         $env:PATH = "$source/node_modules/.bin:$originalPath"
         $target = if ($IsMacOS) { 'dmg' } else { 'AppImage' }
         $builder = if ($IsMacOS) { 'mac' } else { 'linux' }
-        $architectures = if ($AlsoBuildMacArm64) { 'x64','arm64' } else { $arch }
+        $architectures = if ($AlsoBuildMacArm64) { 'x64','arm64' } elseif ($MacArm64Only) { 'arm64' } else { $arch }
         $packages = @()
         foreach ($cpu in $architectures) {
             Invoke-BuildStep node @('scripts/build-desktop-artifact.ts','--platform',$builder,'--arch',$cpu,'--target',$target,'--skip-build','--output-dir',$artifacts)

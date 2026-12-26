@@ -12,6 +12,7 @@ on:
         options:
           - windows-x64
           - macos-arm64
+          - macos-arm64-cross
           - macos-x64
           - linux-x64
           - all
@@ -33,9 +34,11 @@ jobs:
             '["windows-x64","macos-arm64","macos-x64","linux-x64"]' ||
             format('["{0}"]', inputs.platform || 'windows-x64')) }}
     runs-on: >-
-      ${{ fromJSON('{"windows-x64":"windows-2025","macos-arm64":"macos-26","macos-x64":"macos-26-intel","linux-x64":"ubuntu-24.04"}')[matrix.platform] }}
+      ${{ fromJSON('{"windows-x64":"windows-2025","macos-arm64":"macos-26","macos-arm64-cross":"macos-26-intel","macos-x64":"macos-26-intel","linux-x64":"ubuntu-24.04"}')[matrix.platform] }}
     env:
-      CROSS_BUILD_ARM64: ${{ matrix.platform == 'macos-x64' && inputs.platform == 'all' }}
+      CROSS_BUILD_ARM64: >-
+        ${{ matrix.platform == 'macos-arm64-cross' && 'only' ||
+            (matrix.platform == 'macos-x64' && inputs.platform == 'all' && 'also') || 'none' }}
     name: ${{ matrix.platform }}
     timeout-minutes: 60
     steps:
@@ -54,12 +57,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libsecret-1-dev imagemagick libgtk-3-0t64 libnss3 libasound2t64 libgbm1 xvfb xauth
       - name: Install the Apple Silicon Rust target on Intel
-        if: env.CROSS_BUILD_ARM64 == 'true'
+        if: env.CROSS_BUILD_ARM64 != 'none'
         run: rustup target add aarch64-apple-darwin
       - name: Build desktop packages
         shell: pwsh
         run: |
-          ./Build.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP l4) -AlsoBuildMacArm64:($env:CROSS_BUILD_ARM64 -eq 'true')
+          $crossOnly = $env:CROSS_BUILD_ARM64 -eq 'only'
+          $alsoArm64 = $env:CROSS_BUILD_ARM64 -eq 'also'
+          ./Build.ps1 -WorkDirectory (Join-Path $env:RUNNER_TEMP l4) -AlsoBuildMacArm64:$alsoArm64 -MacArm64Only:$crossOnly
           cargo test --locked --manifest-path (Join-Path $env:RUNNER_TEMP 'l4/source/native/l4-update-helper/Cargo.toml')
       - name: Verify package checksums
         shell: pwsh
@@ -77,7 +82,7 @@ jobs:
           [IO.Compression.ZipFile]::ExtractToDirectory((Get-Item out/*.zip).FullName, $app)
           node Smoke.mjs "$env:RUNNER_TEMP/l4/source" "$app/L4 Code/L4 Code.exe" "$env:RUNNER_TEMP/screens"
       - name: Mount macOS DMG, launch and restart
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.CROSS_BUILD_ARM64 != 'only'
         run: |
           mount="$RUNNER_TEMP/volume"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*-${{ matrix.platform }}.dmg
@@ -87,7 +92,7 @@ jobs:
           lipo "$app/Contents/MacOS/L4 Code" -verify_arch "$(uname -m)"
           node Smoke.mjs "$RUNNER_TEMP/l4/source" "$app/Contents/MacOS/L4 Code" "$RUNNER_TEMP/screens"
       - name: Check the cross-built Apple Silicon package without launching it
-        if: env.CROSS_BUILD_ARM64 == 'true'
+        if: env.CROSS_BUILD_ARM64 != 'none'
         run: |
           mount="$RUNNER_TEMP/arm-volume"
           hdiutil attach -readonly -nobrowse -mountpoint "$mount" out/*-macos-arm64.dmg
